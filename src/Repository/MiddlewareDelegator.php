@@ -19,6 +19,11 @@ final class MiddlewareDelegator implements RepositoryInterface
         $this->next = $next;
     }
 
+    /**
+     * @template T of ModelInterface
+     * @param class-string<T> $modelClass
+     * @return T
+     */
     public function loadModel(string $modelClass, ?Query $query): ModelInterface
     {
         return $this->middleware->loadModel($modelClass, $query, $this->next);

@@ -23,6 +23,11 @@ final class Repository implements RepositoryInterface
         $this->chainMiddlewares();
     }
 
+    /**
+     * @template T of ModelInterface
+     * @param class-string<T> $modelClass
+     * @return T
+     */
     public function loadModel(string $modelClass, ?Query $query): ModelInterface
     {
         return $this->chain->loadModel($modelClass, $query);

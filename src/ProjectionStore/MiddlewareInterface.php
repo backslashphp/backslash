@@ -8,7 +8,12 @@ use Backslash\Projection\ProjectionInterface;
 
 interface MiddlewareInterface
 {
-    /** @throws ProjectionNotFoundException */
+    /**
+     * @template T of ProjectionInterface
+     * @param class-string<T> $class
+     * @return T
+     * @throws ProjectionNotFoundException
+     */
     public function find(string $id, string $class, ProjectionStoreInterface $next): ProjectionInterface;
 
     public function has(string $id, string $class, ProjectionStoreInterface $next): bool;

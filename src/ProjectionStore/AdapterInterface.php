@@ -9,7 +9,12 @@ use Generator;
 
 interface AdapterInterface
 {
-    /** @throws ProjectionNotFoundException */
+    /**
+     * @template T of ProjectionInterface
+     * @param class-string<T> $class
+     * @return T
+     * @throws ProjectionNotFoundException
+     */
     public function find(string $id, string $class): ProjectionInterface;
 
     public function findBy(string $class): Generator;

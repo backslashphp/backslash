@@ -23,6 +23,11 @@ final class TransactionalStore implements ProjectionStoreInterface
         return $this->adapter;
     }
 
+    /**
+     * @template T of ProjectionInterface
+     * @param class-string<T> $class
+     * @return T
+     */
     public function find(string $id, string $class): ProjectionInterface
     {
         if ($this->unit->hasStored($id, $class)) {

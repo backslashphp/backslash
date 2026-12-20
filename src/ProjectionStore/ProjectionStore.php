@@ -44,6 +44,11 @@ final class ProjectionStore implements ProjectionStoreInterface
         return $this->middlewares;
     }
 
+    /**
+     * @template T of ProjectionInterface
+     * @param class-string<T> $class
+     * @return T
+     */
     public function find(string $id, string $class): ProjectionInterface
     {
         return $this->chain->find($id, $class);
