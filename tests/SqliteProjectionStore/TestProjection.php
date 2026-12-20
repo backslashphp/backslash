@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoProjectionStore;
+namespace Backslash\SqliteProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 

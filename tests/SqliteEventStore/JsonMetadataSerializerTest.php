@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoEventStore;
+namespace Backslash\SqliteEventStore;
 
 use Backslash\Event\Metadata;
 use Backslash\Serializer\DeserializationException;

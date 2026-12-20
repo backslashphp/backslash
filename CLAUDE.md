@@ -10,7 +10,7 @@
 
 - **Framework-agnostic**: Compatible with Laravel, Symfony, Slim, or standalone
 - **Production-tested**: Used in production for 7+ years at the First Nations of Quebec and Labrador Health and Social Services Commission
-- **PHP 8.2+** with PDO support (MySQL/SQLite)
+- **PHP 8.5+** with SQLite through `Pdo\Sqlite` (MySQL and MariaDB are no longer supported)
 - **Open-source** under MIT license
 - **Zero external framework dependencies**
 
@@ -85,7 +85,7 @@ EventBus.publish() → EventHandlers (Projectors)
 - `ProjectionStoreInterface.php` - Contract for projection storage
 - `ProjectionStore.php` - Wrapper with middleware support
 - `InMemoryProjectionStoreAdapter.php` - In-memory storage for testing
-- `PdoProjectionStoreAdapter.php` - Database storage
+- `SqliteProjectionStore/SqliteProjectionStoreAdapter.php` - SQLite storage
 
 **`Projection/`** - Base classes for projections
 - `ProjectionInterface.php` - Contract for read models
@@ -99,17 +99,13 @@ EventBus.publish() → EventHandlers (Projectors)
 - `StoredRecordedEventStream.php` - Events with sequence numbers
 - `Query/` - `Query`/`QueryItem` for filtering (DCB-compatible)
 
-**`PdoEventStore/`** - Database-backed EventStore implementation
-- `PdoEventStoreAdapter.php` - PDO implementation with concurrency control
-- `Driver.php` - Driver abstraction (MySQL, SQLite)
+**`SqliteEventStore/`** - SQLite-backed EventStore implementation
+- `SqliteEventStoreAdapter.php` - SQLite implementation with concurrency control, receives a `Pdo\Sqlite`
 - `JsonEventSerializer.php` - JSON event serialization
 - `JsonMetadataSerializer.php` - Metadata serialization
 - `QueryToWhereClause.php` - Converts queries to SQL WHERE clauses
 
 #### Infrastructure
-
-**`Pdo/`** - PDO utilities
-- `PdoProxy.php` - Lazy-loads PDO connections
 
 **`Serializer/`** - Event serialization
 - `SerializerInterface.php` - Serialization contract
@@ -123,7 +119,8 @@ EventBus.publish() → EventHandlers (Projectors)
 
 #### Middleware
 
-**`PdoTransactionRepositoryMiddleware/`** - Wraps `storeChanges()` in a DB transaction
+**`PdoTransactionRepositoryMiddleware/`** - Wraps `storeChanges()` in a SQLite transaction started with
+`BEGIN IMMEDIATE`
 **`CacheProjectionStoreMiddleware/`** - Caches projection lookups
 
 #### Testing
@@ -736,4 +733,4 @@ Create `Repository`, `Dispatcher`, `EventBus`, `ProjectionStore` in application 
 ---
 
 **Last updated**: 2026-09-08
-**Version analyzed**: branch 4.x
+**Version analyzed**: branch 5.x (in progress)

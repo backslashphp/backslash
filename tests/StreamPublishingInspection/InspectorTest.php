@@ -14,7 +14,7 @@ use Backslash\EventStore\Query\EventClass;
 use Backslash\EventStore\Query\Query;
 use Backslash\Shared\Event\CourseCreatedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
-use Backslash\Shared\PdoEventStore\InMemorySqlitePdoEventStoreFactory;
+use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +28,7 @@ class InspectorTest extends TestCase
         $eventBus = $this->createMock(EventBusInterface::class);
         $eventBus->expects($this->exactly(3))->method('publish');
 
-        $eventStore = new EventStore(InMemorySqlitePdoEventStoreFactory::build());
+        $eventStore = new EventStore(InMemorySqliteEventStoreFactory::build());
         $eventStore->append(new RecordedEventStream(
             RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
             RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), Clock::now()),
@@ -45,7 +45,7 @@ class InspectorTest extends TestCase
         $eventBus = $this->createMock(EventBusInterface::class);
         $eventBus->expects($this->exactly(1))->method('publish');
 
-        $eventStore = new EventStore(InMemorySqlitePdoEventStoreFactory::build());
+        $eventStore = new EventStore(InMemorySqliteEventStoreFactory::build());
         $eventStore->append(new RecordedEventStream(
             RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
             RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), Clock::now()),

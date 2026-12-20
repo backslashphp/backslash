@@ -2,23 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Shared\PdoEventStore;
+namespace Backslash\Shared\SqliteEventStore;
 
 use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
-use Backslash\Pdo\PdoProxy;
-use Backslash\PdoEventStore\JsonEventSerializer;
-use Backslash\PdoEventStore\JsonMetadataSerializer;
-use Backslash\PdoEventStore\PdoEventStoreAdapter;
-use PDO;
+use Backslash\SqliteEventStore\JsonEventSerializer;
+use Backslash\SqliteEventStore\JsonMetadataSerializer;
+use Backslash\SqliteEventStore\SqliteEventStoreAdapter;
+use Pdo\Sqlite;
 use Ramsey\Uuid\Uuid;
 
-class InMemorySqlitePdoEventStoreFactory
+class InMemorySqliteEventStoreFactory
 {
-    public static function build(): PdoEventStoreAdapter
+    public static function build(): SqliteEventStoreAdapter
     {
-        $pdo = new PdoProxy(fn () => new PDO('sqlite::memory:'));
+        $pdo = new Sqlite('sqlite::memory:');
         $eventNameResolver = new MatchingClassEventNameResolverAdapter();
-        $adapter = new PdoEventStoreAdapter(
+        $adapter = new SqliteEventStoreAdapter(
             $pdo,
             $eventNameResolver,
             new JsonEventSerializer($eventNameResolver),

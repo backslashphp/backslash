@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoEventStore;
+namespace Backslash\SqliteEventStore;
 
 use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
@@ -18,19 +18,19 @@ use Backslash\EventStore\Query\Query;
 use Backslash\Shared\Event\StudentNameChangedEvent;
 use Backslash\Shared\Event\StudentPreferredColorChangedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
-use Backslash\Shared\PdoEventStore\InMemorySqlitePdoEventStoreFactory;
+use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class PdoEventStoreTest extends TestCase
+class SqliteEventStoreTest extends TestCase
 {
     private EventStoreInterface $store;
 
     public function setUp(): void
     {
         parent::setUp();
-        $this->store = new EventStore(InMemorySqlitePdoEventStoreFactory::build());
+        $this->store = new EventStore(InMemorySqliteEventStoreFactory::build());
     }
 
     #[Test]
@@ -162,5 +162,23 @@ class PdoEventStoreTest extends TestCase
             $this->store->getAdapter()->inspect($inspector);
             $this->assertCount($query[1], $inspector->getInspectedEvents());
         }
+    }
+
+    #[Test]
+    public function it_stores_more_identifiers_than_one_statement_can_bind(): void
+    {
+        // SQLite binds at most 32766 variables per statement, three per identifier row:
+        // 11000 values need two insert statements.
+        $colors = array_map(fn (int $i): string => 'color-' . $i, range(1, 11000));
+        $this->store->append(
+            new RecordedEventStream(
+                RecordedEvent::create(new StudentPreferredColorChangedEvent('1', $colors), new Metadata(), Clock::now()),
+            ),
+            null,
+            null,
+        );
+
+        $this->assertCount(1, $this->store->fetch(new Query(Identifier::is('colors', 'color-1'))));
+        $this->assertCount(1, $this->store->fetch(new Query(Identifier::is('colors', 'color-11000'))));
     }
 }

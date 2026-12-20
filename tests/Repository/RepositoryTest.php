@@ -7,13 +7,12 @@ namespace Backslash\Repository;
 use Backslash\EventBus\EventBus;
 use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
 use Backslash\EventStore\EventStore;
-use Backslash\Pdo\PdoProxy;
-use Backslash\PdoEventStore\JsonEventSerializer;
-use Backslash\PdoEventStore\JsonMetadataSerializer;
-use Backslash\PdoEventStore\PdoEventStoreAdapter;
+use Backslash\SqliteEventStore\JsonEventSerializer;
+use Backslash\SqliteEventStore\JsonMetadataSerializer;
+use Backslash\SqliteEventStore\SqliteEventStoreAdapter;
 use Backslash\Shared\Model\StudentNameChangeModel;
 use Backslash\Shared\Model\StudentRegistrationModel;
-use PDO;
+use Pdo\Sqlite;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
@@ -29,9 +28,9 @@ class RepositoryTest extends TestCase
     {
         parent::setUp();
 
-        $pdo = new PdoProxy(fn () => new PDO('sqlite::memory:'));
+        $pdo = new Sqlite('sqlite::memory:');
         $eventNameResolver = new MatchingClassEventNameResolverAdapter();
-        $adapter = new PdoEventStoreAdapter(
+        $adapter = new SqliteEventStoreAdapter(
             $pdo,
             $eventNameResolver,
             new JsonEventSerializer($eventNameResolver),

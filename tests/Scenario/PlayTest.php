@@ -15,7 +15,7 @@ use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
 use Backslash\ProjectionStore\ProjectionStore;
 use Backslash\Shared\Event\CourseCreatedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
-use Backslash\Shared\PdoEventStore\InMemorySqlitePdoEventStoreFactory;
+use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +47,7 @@ class PlayTest extends TestCase
             eventBus: $eventBus,
             dispatcher: new Dispatcher(),
             projectionStore: new ProjectionStore(new InMemoryProjectionStoreAdapter()),
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         // Use DETECT mode so events in given() are not published
@@ -83,7 +83,7 @@ class PlayTest extends TestCase
         $eventBus = new EventBus();
         $eventBus->subscribe(StudentRegisteredEvent::class, $handler);
 
-        $eventStore = new EventStore(InMemorySqlitePdoEventStoreFactory::build());
+        $eventStore = new EventStore(InMemorySqliteEventStoreFactory::build());
 
         // Pre-populate event store with an event
         $eventStore->append(
@@ -123,7 +123,7 @@ class PlayTest extends TestCase
     public function it_maintains_backward_compatibility_with_recorded_event_stream(): void
     {
         $scenario = new Scenario(
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         $scenario->play(
@@ -144,7 +144,7 @@ class PlayTest extends TestCase
     public function it_maintains_backward_compatibility_with_callable(): void
     {
         $scenario = new Scenario(
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         $scenario->play(

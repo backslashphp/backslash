@@ -2,18 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoProjectionStore;
+namespace Backslash\SqliteProjectionStore;
 
 use Backslash\Serializer\Serializer;
 use Backslash\Serializer\SerializeFunctionSerializer;
-use Backslash\Pdo\PdoProxy;
 use Backslash\ProjectionStore\ProjectionStore;
 use Backslash\Shared\Projection\TestBarProjection;
-use PDO;
+use Pdo\Sqlite;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class PdoProjectionStoreAdapterTest extends TestCase
+class SqliteProjectionStoreAdapterTest extends TestCase
 {
     #[Test]
     public function it_persists_with_pdo(): void
@@ -59,21 +58,16 @@ class PdoProjectionStoreAdapterTest extends TestCase
 
     private function createStore(): ProjectionStore
     {
-        $pdo = new PdoProxy(
-            function (): PDO {
-                $pdo = new PDO('sqlite::memory:');
-                $pdo->exec(
-                    'CREATE TABLE projection_store (
+        $pdo = new Sqlite('sqlite::memory:');
+        $pdo->exec(
+            'CREATE TABLE projection_store (
                 projection_id VARCHAR,
                 projection_class VARCHAR,
                 projection_payload BLOB
             )',
-                );
-                return $pdo;
-            },
         );
         $serializer = new Serializer(new SerializeFunctionSerializer());
 
-        return new ProjectionStore(new PdoProjectionStoreAdapter($pdo, $serializer));
+        return new ProjectionStore(new SqliteProjectionStoreAdapter($pdo, $serializer));
     }
 }

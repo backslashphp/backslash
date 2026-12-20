@@ -10,16 +10,15 @@ use Backslash\EventBus\EventBus;
 use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
 use Backslash\EventStore\EventStore;
 use Backslash\EventStore\EventStoreInterface;
-use Backslash\Pdo\PdoProxy;
-use Backslash\PdoEventStore\JsonEventSerializer;
-use Backslash\PdoEventStore\JsonMetadataSerializer;
-use Backslash\PdoEventStore\PdoEventStoreAdapter;
 use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
 use Backslash\ProjectionStore\ProjectionStore;
 use Backslash\Repository\AppendThenPublishAdapter;
 use Backslash\Repository\Repository;
 use Backslash\Repository\RepositoryInterface;
-use PDO;
+use Backslash\SqliteEventStore\JsonEventSerializer;
+use Backslash\SqliteEventStore\JsonMetadataSerializer;
+use Backslash\SqliteEventStore\SqliteEventStoreAdapter;
+use Pdo\Sqlite;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 
@@ -57,8 +56,8 @@ final class Scenario
             );
         }
         $eventNameResolver = new MatchingClassEventNameResolverAdapter();
-        $this->eventStore = $eventStore ?? new EventStore(new PdoEventStoreAdapter(
-            new PdoProxy(fn () => new PDO('sqlite::memory:')),
+        $this->eventStore = $eventStore ?? new EventStore(new SqliteEventStoreAdapter(
+            new Sqlite('sqlite::memory:'),
             $eventNameResolver,
             new JsonEventSerializer($eventNameResolver),
             new JsonMetadataSerializer(),

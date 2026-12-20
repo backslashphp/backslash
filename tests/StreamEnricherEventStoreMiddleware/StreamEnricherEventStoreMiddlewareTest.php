@@ -15,7 +15,7 @@ use Backslash\EventStore\MiddlewareInterface;
 use Backslash\EventStore\Query\Query;
 use Backslash\EventStore\StoredRecordedEventStream;
 use Backslash\Shared\Event\StudentRegisteredEvent;
-use Backslash\Shared\PdoEventStore\InMemorySqlitePdoEventStoreFactory;
+use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use Backslash\Shared\StreamEnricher\TestEnricher;
 use Backslash\StreamEnricher\StreamEnricherEventStoreMiddleware;
 use PHPUnit\Framework\Attributes\Test;
@@ -51,7 +51,7 @@ class StreamEnricherEventStoreMiddlewareTest extends TestCase
             }
         };
 
-        $store = new EventStore(InMemorySqlitePdoEventStoreFactory::build());
+        $store = new EventStore(InMemorySqliteEventStoreFactory::build());
         $store->addMiddleware($mw);
         $store->addMiddleware(new StreamEnricherEventStoreMiddleware(new TestEnricher()));
 

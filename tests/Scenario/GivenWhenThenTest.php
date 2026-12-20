@@ -12,7 +12,7 @@ use Backslash\Model\AbstractModel;
 use Backslash\Repository\RepositoryInterface;
 use Backslash\Shared\Event\StudentNameChangedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
-use Backslash\Shared\PdoEventStore\InMemorySqlitePdoEventStoreFactory;
+use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -24,7 +24,7 @@ class GivenWhenThenTest extends TestCase
     {
         parent::setUp();
         $this->scenario = new Scenario(
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
     }
 
@@ -73,7 +73,7 @@ class GivenWhenThenTest extends TestCase
 
         $scenario = new Scenario(
             eventBus: $eventBus,
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         // Enable DETECT mode to automatically determine if projections are needed
@@ -118,7 +118,7 @@ class GivenWhenThenTest extends TestCase
 
         $scenario = new Scenario(
             eventBus: $eventBus,
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         // Enable DETECT mode to automatically determine if projections are needed
@@ -173,7 +173,7 @@ class GivenWhenThenTest extends TestCase
 
         $scenario = new Scenario(
             eventBus: $eventBus,
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         // Force projections ON
@@ -218,7 +218,7 @@ class GivenWhenThenTest extends TestCase
 
         $scenario = new Scenario(
             eventBus: $eventBus,
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         // Force projections OFF
@@ -284,7 +284,7 @@ class GivenWhenThenTest extends TestCase
 
         $scenario = new Scenario(
             eventBus: $eventBus,
-            eventStore: new EventStore(InMemorySqlitePdoEventStoreFactory::build()),
+            eventStore: new EventStore(InMemorySqliteEventStoreFactory::build()),
         );
 
         // Set to ALWAYS mode to ensure events are published in both plays

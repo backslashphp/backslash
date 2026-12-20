@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoProjectionStore;
+namespace Backslash\SqliteProjectionStore;
 
 use Backslash\Serializer\SerializerInterface;
-use Backslash\Pdo\PdoInterface;
 use Backslash\Projection\ProjectionInterface;
 use Backslash\ProjectionStore\AdapterInterface;
 use Backslash\ProjectionStore\ProjectionNotFoundException;
 use Backslash\ProjectionStore\UnitOfWork;
 use Generator;
 use PDO;
+use Pdo\Sqlite;
 
-final class PdoProjectionStoreAdapter implements AdapterInterface
+final class SqliteProjectionStoreAdapter implements AdapterInterface
 {
-    private PdoInterface $pdo;
+    private Sqlite $pdo;
 
     private SerializerInterface $serializer;
 
-    public function __construct(PdoInterface $pdo, SerializerInterface $serializer)
+    public function __construct(Sqlite $pdo, SerializerInterface $serializer)
     {
         $this->pdo = $pdo;
         $this->serializer = $serializer;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoEventStore;
+namespace Backslash\SqliteEventStore;
 
 use Backslash\EventNameResolver\EventNameResolverInterface;
 use Backslash\EventStore\Query\Query;
