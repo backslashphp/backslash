@@ -140,6 +140,30 @@ generate event IDs. Identifiers are never persisted or reread — they're always
 
 Add the `StreamEnricherEventStoreMiddleware` to inject metadata into events as they're persisted.
 
+### Choosing stored event names
+
+`MatchingClassEventNameResolverAdapter` stores each event under its fully qualified class name. It needs no
+configuration, which suits development, but renaming or moving an event class makes its stored events unreadable.
+
+In production, use `StaticMappingAdapter` and keep the mapping in your application:
+
+```php
+use Backslash\EventNameResolver\EventNameResolver;
+use Backslash\EventNameResolver\StaticMappingAdapter;
+
+$eventNameResolver = new EventNameResolver(new StaticMappingAdapter([
+    StudentRegistered::class => 'student-registered',
+    StudentNameChanged::class => 'student-name-changed',
+]));
+```
+
+A class can then be renamed or moved by updating its entry, without touching stored events. Each class needs its own
+name: two classes mapped to the same name throw an `InvalidArgumentException` when the adapter is built. A class or
+name missing from the mapping throws an `EventNameMappingException`.
+
+Switching from one adapter to the other requires rewriting the names already stored, or starting from an empty event
+store.
+
 ## Configuring the ProjectionStore
 
 Define the ProjectionStore with its adapter and middleware:

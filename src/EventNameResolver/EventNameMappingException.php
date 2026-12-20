@@ -8,4 +8,13 @@ use Exception;
 
 final class EventNameMappingException extends Exception
 {
+    public static function forUnmappedClass(string $eventClass): self
+    {
+        return new self(sprintf('No event name is mapped to class %s.', $eventClass));
+    }
+
+    public static function forUnmappedName(string $eventName): self
+    {
+        return new self(sprintf('No event class is mapped to name "%s".', $eventName));
+    }
 }

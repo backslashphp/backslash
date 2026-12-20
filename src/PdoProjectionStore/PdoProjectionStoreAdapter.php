@@ -12,7 +12,6 @@ use Backslash\ProjectionStore\ProjectionNotFoundException;
 use Backslash\ProjectionStore\UnitOfWork;
 use Generator;
 use PDO;
-use RuntimeException;
 
 final class PdoProjectionStoreAdapter implements AdapterInterface
 {
@@ -38,7 +37,7 @@ final class PdoProjectionStoreAdapter implements AdapterInterface
             ],
         );
         if (!$success) {
-            throw new RuntimeException();
+            throw ProjectionStoreQueryException::forStatement(sprintf('find projection %s of class %s', $id, $class), $query);
         }
         $payload = $this;
         $query->bindColumn(1, $payload, PDO::PARAM_LOB);
@@ -62,7 +61,7 @@ final class PdoProjectionStoreAdapter implements AdapterInterface
             ],
         );
         if (!$success) {
-            throw new RuntimeException();
+            throw ProjectionStoreQueryException::forStatement(sprintf('list projections of class %s', $class), $query);
         }
 
         $projectionPayload = $this;
@@ -87,7 +86,7 @@ final class PdoProjectionStoreAdapter implements AdapterInterface
             ],
         );
         if (!$success) {
-            throw new RuntimeException();
+            throw ProjectionStoreQueryException::forStatement(sprintf('check projection %s of class %s', $id, $class), $query);
         }
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
@@ -104,7 +103,7 @@ final class PdoProjectionStoreAdapter implements AdapterInterface
             ],
         );
         if (!$success) {
-            throw new RuntimeException();
+            throw ProjectionStoreQueryException::forStatement(sprintf('purge projections of class %s', $class), $query);
         }
     }
 
@@ -141,7 +140,7 @@ final class PdoProjectionStoreAdapter implements AdapterInterface
             ],
         );
         if (!$success) {
-            throw new RuntimeException();
+            throw ProjectionStoreQueryException::forStatement(sprintf('store projection %s of class %s', $id, $class), $query);
         }
     }
 
@@ -156,7 +155,7 @@ final class PdoProjectionStoreAdapter implements AdapterInterface
             ],
         );
         if (!$success) {
-            throw new RuntimeException();
+            throw ProjectionStoreQueryException::forStatement(sprintf('remove projection %s of class %s', $id, $class), $query);
         }
     }
 }
