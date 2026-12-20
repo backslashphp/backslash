@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Backslash\Serializer;
 
+use JsonException;
+
 final class JsonSerializer implements AdapterInterface
 {
     private int $flags;
@@ -15,19 +17,19 @@ final class JsonSerializer implements AdapterInterface
 
     public function serialize(mixed $value): string
     {
-        $json = json_encode($value, $this->flags);
-        if (json_last_error()) {
-            throw new SerializationException(json_last_error_msg());
+        try {
+            return json_encode($value, $this->flags | JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new SerializationException($e->getMessage(), 0, $e);
         }
-        return $json;
     }
 
     public function deserialize(string $payload, ?string $type = null): mixed
     {
-        $value = json_decode($payload, true);
-        if (json_last_error()) {
-            throw new DeserializationException(json_last_error_msg());
+        try {
+            return json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new DeserializationException($e->getMessage(), 0, $e);
         }
-        return $value;
     }
 }

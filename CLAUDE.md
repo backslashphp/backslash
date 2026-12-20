@@ -381,7 +381,8 @@ $repository->storeChanges($student);
 ```
 
 After `storeChanges()`, the adapter forgets the instance: storing it again, or storing a model that was not loaded
-through the repository, throws a `RuntimeException`. Load the model again for a new decision.
+through the repository, throws a `ModelNotLoadedException` (a `RuntimeException`). Load the model again for a new
+decision.
 
 ### 4. Event Replay
 

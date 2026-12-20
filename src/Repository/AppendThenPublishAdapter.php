@@ -8,7 +8,7 @@ use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\EventStore\Query\Query;
 use Backslash\Model\ModelInterface;
-use RuntimeException;
+use WeakMap;
 
 final class AppendThenPublishAdapter implements AdapterInterface
 {
@@ -16,34 +16,46 @@ final class AppendThenPublishAdapter implements AdapterInterface
 
     private EventBusInterface $eventBus;
 
-    private array $cache = [];
+    /**
+     * Query and highest sequence remembered at load time, per model instance. A WeakMap releases an entry with its
+     * model, so that another object can never inherit the concurrency check of a released model.
+     *
+     * @var WeakMap<ModelInterface, array{0: ?Query, 1: int}>
+     */
+    private WeakMap $loaded;
 
     public function __construct(EventStoreInterface $eventStore, EventBusInterface $eventBus)
     {
         $this->eventStore = $eventStore;
         $this->eventBus = $eventBus;
+        $this->loaded = new WeakMap();
     }
 
+    /**
+     * @template T of ModelInterface
+     * @param class-string<T> $modelClass
+     * @return T
+     */
     public function loadModel(string $modelClass, ?Query $query): ModelInterface
     {
         $storedEvents = $this->eventStore->fetch($query);
         /** @var ModelInterface $model */
         $model = new $modelClass();
         $model->applyEvents($storedEvents);
-        $this->cache[spl_object_id($model)] = [$query, $storedEvents->getHighestSequence()];
+        $this->loaded[$model] = [$query, $storedEvents->getHighestSequence()];
         return $model;
     }
 
     public function storeChanges(ModelInterface $model): void
     {
-        if (!array_key_exists(spl_object_id($model), $this->cache)) {
-            throw new RuntimeException();
+        if (!isset($this->loaded[$model])) {
+            throw ModelNotLoadedException::forModel($model);
         }
-        [$query, $expectedSequence] = $this->cache[spl_object_id($model)];
+        [$query, $expectedSequence] = $this->loaded[$model];
         $newEvents = $model->getChanges();
         $model->clearChanges();
         $this->eventStore->append($newEvents, $query, $expectedSequence);
         $this->eventBus->publish($newEvents);
-        unset($this->cache[spl_object_id($model)]);
+        unset($this->loaded[$model]);
     }
 }
