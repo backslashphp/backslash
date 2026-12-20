@@ -10,7 +10,7 @@ interface ProjectionStoreInterface
 {
     /**
      * @template T of ProjectionInterface
-     * @param class-string<T> $class
+     * @param  class-string<T>             $class
      * @return T
      * @throws ProjectionNotFoundException
      */

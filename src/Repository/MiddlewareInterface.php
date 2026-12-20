@@ -11,7 +11,7 @@ interface MiddlewareInterface
 {
     /**
      * @template T of ModelInterface
-     * @param class-string<T> $modelClass
+     * @param  class-string<T> $modelClass
      * @return T
      */
     public function loadModel(string $modelClass, ?Query $query, RepositoryInterface $next): ModelInterface;

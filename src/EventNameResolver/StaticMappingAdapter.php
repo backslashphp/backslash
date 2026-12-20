@@ -22,8 +22,8 @@ final class StaticMappingAdapter implements AdapterInterface
     private array $classesByName;
 
     /**
-     * @param array<class-string<EventInterface>, string> $mapping
-     * @throws InvalidArgumentException If two classes are mapped to the same name.
+     * @param  array<class-string<EventInterface>, string> $mapping
+     * @throws InvalidArgumentException                    If two classes are mapped to the same name.
      */
     public function __construct(array $mapping)
     {

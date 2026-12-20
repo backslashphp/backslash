@@ -25,7 +25,7 @@ final class TransactionalStore implements ProjectionStoreInterface
 
     /**
      * @template T of ProjectionInterface
-     * @param class-string<T> $class
+     * @param  class-string<T> $class
      * @return T
      */
     public function find(string $id, string $class): ProjectionInterface
