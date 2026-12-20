@@ -48,7 +48,7 @@ final class Play
     private ?string $thenExpectedExceptionMessage = null;
 
     /**
-     * @deprecated Use given() instead. Will be removed in Backslash 3.x
+     * @deprecated Use given() instead. Will be removed in Backslash 5.0.
      */
     public function withInitialEvents(EventInterface|RecordedEventStream|callable ...$events): self
     {
@@ -71,7 +71,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use given() instead. Will be removed in Backslash 3.x
+     * @deprecated Use given() instead. Will be removed in Backslash 5.0.
      */
     public function withInitialCommands(object|callable ...$commands): self
     {
@@ -83,7 +83,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use when() instead. Will be removed in Backslash 3.x
+     * @deprecated Use when() instead. Will be removed in Backslash 5.0.
      */
     public function doAction(callable $action): self
     {
@@ -93,7 +93,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use when() instead. Will be removed in Backslash 3.x
+     * @deprecated Use when() instead. Will be removed in Backslash 5.0.
      */
     public function dispatch(object|callable ...$commands): self
     {
@@ -105,7 +105,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use then() instead. Will be removed in Backslash 3.x
+     * @deprecated Use then() instead. Will be removed in Backslash 5.0.
      */
     public function testEvents(callable $assertion): self
     {
@@ -115,7 +115,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use then() instead. Will be removed in Backslash 3.x
+     * @deprecated Use then() instead. Will be removed in Backslash 5.0.
      */
     public function testProjections(callable $assertion): self
     {
@@ -125,7 +125,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use then() instead. Will be removed in Backslash 3.x
+     * @deprecated Use then() instead. Will be removed in Backslash 5.0.
      */
     public function testThat(callable $assertion): self
     {
@@ -135,7 +135,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use thenExpectException() instead. Will be removed in Backslash 3.x
+     * @deprecated Use thenExpectException() instead. Will be removed in Backslash 5.0.
      */
     public function expectException(string $exceptionClass): self
     {
@@ -145,7 +145,7 @@ final class Play
     }
 
     /**
-     * @deprecated Use thenExpectExceptionMessage() instead. Will be removed in Backslash 3.x
+     * @deprecated Use thenExpectExceptionMessage() instead. Will be removed in Backslash 5.0.
      */
     public function expectExceptionMessage(string $message): self
     {

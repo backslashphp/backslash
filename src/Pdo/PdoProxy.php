@@ -8,6 +8,9 @@ use PDO;
 use PDOStatement;
 use RuntimeException;
 
+/**
+ * @deprecated Will be removed in Backslash 5.0, where the SQLite adapters receive a Pdo\Sqlite instance.
+ */
 final class PdoProxy implements PdoInterface
 {
     /** @var callable */

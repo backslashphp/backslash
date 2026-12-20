@@ -11,6 +11,9 @@ use Backslash\EventStore\MiddlewareInterface;
 use Backslash\EventStore\Query\Query;
 use Backslash\EventStore\StoredRecordedEventStream;
 
+/**
+ * @deprecated Will be removed in Backslash 5.0, where a metadata provider called by the model's record() replaces stream enrichers.
+ */
 final class StreamEnricherEventStoreMiddleware implements MiddlewareInterface
 {
     private StreamEnricherInterface $enricher;

@@ -7,6 +7,9 @@ namespace Backslash\Pdo;
 use PDO;
 use PDOStatement;
 
+/**
+ * @deprecated Will be removed in Backslash 5.0, where the SQLite adapters receive a Pdo\Sqlite instance.
+ */
 interface PdoInterface
 {
     public static function getAvailableDrivers(): array;

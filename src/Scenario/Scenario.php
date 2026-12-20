@@ -87,6 +87,9 @@ final class Scenario
         }
     }
 
+    /**
+     * @deprecated Will be removed in Backslash 5.0, where events are always published in tests.
+     */
     public function setEventPublishingMode(EventPublishingMode $mode): self
     {
         $this->eventPublishingMode = $mode;

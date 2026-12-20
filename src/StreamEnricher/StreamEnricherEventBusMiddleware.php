@@ -8,6 +8,9 @@ use Backslash\Event\RecordedEventStream;
 use Backslash\EventBus\EventStreamPublisherInterface;
 use Backslash\EventBus\MiddlewareInterface;
 
+/**
+ * @deprecated Will be removed in Backslash 5.0, where a metadata provider called by the model's record() replaces stream enrichers.
+ */
 final class StreamEnricherEventBusMiddleware implements MiddlewareInterface
 {
     private StreamEnricherInterface $enricher;

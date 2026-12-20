@@ -7,6 +7,9 @@ namespace Backslash\Clock;
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 
+/**
+ * @deprecated Will be removed in Backslash 5.0, where the event store receives a PSR ClockInterface.
+ */
 final class Clock
 {
     private static ?ClockInterface $clock = null;
