@@ -31,4 +31,9 @@ final class MiddlewareDelegator implements EventStoreInterface
     ): ModelInterface {
         return $this->middleware->loadModel($modelClass, $selection, $onlyLatest, $this->next);
     }
+
+    public function storeChanges(ModelInterface $model): void
+    {
+        $this->middleware->storeChanges($model, $this->next);
+    }
 }

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
+use Backslash\Event\PendingEvent;
+use Backslash\Event\RecordedEvent;
+use Backslash\Event\RecordedEventStream;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\EventStore\Query\QueryMatcher;
 use Backslash\MetadataProvider\MetadataProviderInterface;
 use Backslash\Model\ModelInterface;
 use InvalidArgumentException;
@@ -27,6 +31,8 @@ final class EventStoreCore implements EventStoreInterface
 
     private MetadataProviderInterface $metadataProvider;
 
+    private QueryMatcher $matcher;
+
     /**
      * Selection and global head remembered at load time, per model instance. A WeakMap releases an entry with its
      * model, so that another object can never inherit the append condition of a released model.
@@ -45,6 +51,7 @@ final class EventStoreCore implements EventStoreInterface
         $this->eventBus = $eventBus;
         $this->clock = $clock;
         $this->metadataProvider = $metadataProvider;
+        $this->matcher = new QueryMatcher();
         $this->loaded = new WeakMap();
     }
 
@@ -68,5 +75,36 @@ final class EventStoreCore implements EventStoreInterface
         }
         $this->loaded[$model] = [$selection, $read->head];
         return $model;
+    }
+
+    public function storeChanges(ModelInterface $model): void
+    {
+        if (!isset($this->loaded[$model])) {
+            throw ModelNotLoadedException::forModel($model);
+        }
+        [$selection, $head] = $this->loaded[$model];
+
+        $newEvents = $model->getChanges();
+        if (!$selection instanceof NoEvents) {
+            foreach ($newEvents as $newEvent) {
+                if (!$this->matcher->matches($selection, $newEvent->event, $newEvent->metadata)) {
+                    throw EventNotCoveredException::forEvent($newEvent->event, $model);
+                }
+            }
+        }
+
+        // One time for the whole decision: its events are written together.
+        $pendingEvents = $this->adapter->append($newEvents, $this->clock->now(), new AppendCondition($selection, $head));
+        if (count($pendingEvents) !== count($newEvents)) {
+            throw UnexpectedAppendResultException::forCount($this->adapter, count($newEvents), count($pendingEvents));
+        }
+        $model->clearChanges();
+        unset($this->loaded[$model]);
+
+        // Until the event bus receives PendingEvents (step 7 of the 5.0 plan), they are published as a stream.
+        $this->eventBus->publish(new RecordedEventStream(...array_map(
+            fn (PendingEvent $event): RecordedEvent => RecordedEvent::create($event->event, $event->metadata, $event->time),
+            $pendingEvents->events,
+        )));
     }
 }

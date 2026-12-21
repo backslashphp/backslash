@@ -27,4 +27,14 @@ interface EventStoreInterface
         NoEvents|AllEvents|Query $selection,
         ?int $onlyLatest = null,
     ): ModelInterface;
+
+    /**
+     * Checks that the selection of the model covers every recorded event, appends them with the append condition
+     * remembered at load time, then publishes them. The model must be loaded again for a new decision.
+     *
+     * @throws ModelNotLoadedException  If the model was not loaded by the event store, or was already stored.
+     * @throws EventNotCoveredException If a recorded event does not match the selection of the model.
+     * @throws ConcurrencyException     If an event of the selection was appended since the model was loaded.
+     */
+    public function storeChanges(ModelInterface $model): void;
 }

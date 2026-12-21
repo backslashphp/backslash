@@ -33,6 +33,17 @@ class MiddlewareTest extends TestCase
         $this->assertEquals($this->expectedOrder('loadModel'), $this->output->read());
     }
 
+    #[Test]
+    public function store_changes_goes_through_the_middlewares_in_lifo_order(): void
+    {
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new NoEvents());
+        $this->output->clear();
+
+        $this->eventStore->storeChanges($model);
+
+        $this->assertEquals($this->expectedOrder('storeChanges'), $this->output->read());
+    }
+
     /** @return list<string> */
     private function expectedOrder(string $method): array
     {

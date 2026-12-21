@@ -33,4 +33,11 @@ class TestMiddleware implements MiddlewareInterface
         $this->output->write('after loadModel ' . $this->name);
         return $model;
     }
+
+    public function storeChanges(ModelInterface $model, EventStoreInterface $next): void
+    {
+        $this->output->write('before storeChanges ' . $this->name);
+        $next->storeChanges($model);
+        $this->output->write('after storeChanges ' . $this->name);
+    }
 }

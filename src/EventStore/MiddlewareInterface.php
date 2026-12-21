@@ -25,4 +25,6 @@ interface MiddlewareInterface
         ?int $onlyLatest,
         EventStoreInterface $next,
     ): ModelInterface;
+
+    public function storeChanges(ModelInterface $model, EventStoreInterface $next): void;
 }

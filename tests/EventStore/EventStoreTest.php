@@ -8,9 +8,11 @@ use Backslash\Event\EventInterface;
 use Backslash\Event\Metadata;
 use Backslash\Event\NewEvent;
 use Backslash\Event\NewEvents;
-use Backslash\EventBus\EventBus;
+use Backslash\Event\PendingEvents;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Metadata as MetadataFilter;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
 use Backslash\MetadataProvider\MetadataProviderInterface;
@@ -26,12 +28,15 @@ class EventStoreTest extends TestCase
 {
     private InMemoryEventStoreAdapter $adapter;
 
+    private RecordingEventBus $eventBus;
+
     private EventStore $eventStore;
 
     protected function setUp(): void
     {
         $this->adapter = new InMemoryEventStoreAdapter();
-        $this->eventStore = new EventStore($this->adapter, new EventBus());
+        $this->eventBus = new RecordingEventBus();
+        $this->eventStore = new EventStore($this->adapter, $this->eventBus);
     }
 
     #[Test]
@@ -105,12 +110,178 @@ class EventStoreTest extends TestCase
                 return new Metadata()->with('tenantId', 'acme');
             }
         };
-        $eventStore = new EventStore($this->adapter, new EventBus(), metadataProvider: $provider);
+        $eventStore = new EventStore($this->adapter, $this->eventBus, metadataProvider: $provider);
 
         $model = $eventStore->loadModel(ReplayRecordingModel::class, new NoEvents());
         $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
 
         $this->assertSame(['tenantId' => 'acme'], $model->getChanges()->first()->metadata->toArray());
+    }
+
+    #[Test]
+    public function it_appends_and_publishes_the_changes_with_the_time_of_the_clock(): void
+    {
+        $time = new DateTimeImmutable('2026-01-02T03:04:05+00:00');
+        $eventStore = new EventStore($this->adapter, $this->eventBus, new FixedClock($time));
+        $model = $eventStore->loadModel(ReplayRecordingModel::class, new Query(Identifier::is('studentId', '1')));
+        $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
+        $model->recordEvent(new StudentNameChangedEvent('1', 'John', 'James'));
+
+        $eventStore->storeChanges($model);
+
+        $stored = $this->adapter->fetch(new AllEvents(), ReadOptions::forward());
+        $this->assertCount(2, $stored);
+        $this->assertEquals($time, $stored->first()->time);
+        $this->assertEquals($time, $stored->last()->time);
+        $this->assertCount(1, $this->eventBus->published);
+        $published = $this->eventBus->published[0]->getRecordedEvents();
+        $this->assertEquals(new StudentRegisteredEvent('1', 'John'), $published[0]->getEvent());
+        $this->assertEquals(new StudentNameChangedEvent('1', 'John', 'James'), $published[1]->getEvent());
+        $this->assertEquals($time, $published[1]->getRecordTime());
+    }
+
+    #[Test]
+    public function it_clears_the_changes_of_the_stored_model(): void
+    {
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new AllEvents());
+        $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
+
+        $this->eventStore->storeChanges($model);
+
+        $this->assertTrue($model->getChanges()->isEmpty());
+    }
+
+    #[Test]
+    public function it_refuses_a_model_stored_twice(): void
+    {
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new AllEvents());
+        $this->eventStore->storeChanges($model);
+
+        $this->expectException(ModelNotLoadedException::class);
+        $this->eventStore->storeChanges($model);
+    }
+
+    #[Test]
+    public function it_refuses_a_model_it_did_not_load(): void
+    {
+        $this->expectException(ModelNotLoadedException::class);
+        $this->eventStore->storeChanges(new ReplayRecordingModel());
+    }
+
+    #[Test]
+    public function it_refuses_an_event_not_covered_by_the_selection_and_writes_nothing(): void
+    {
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new Query(Identifier::is('studentId', '1')));
+        $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
+        $model->recordEvent(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        try {
+            $this->eventStore->storeChanges($model);
+            $this->fail('The changes should have been refused.');
+        } catch (EventNotCoveredException $e) {
+            $this->assertStringContainsString(CourseCreatedEvent::class, $e->getMessage());
+        }
+
+        $this->assertTrue($this->adapter->fetch(new AllEvents(), ReadOptions::forward())->isEmpty());
+        $this->assertSame([], $this->eventBus->published);
+    }
+
+    #[Test]
+    public function the_coverage_check_sees_the_metadata_of_the_provider(): void
+    {
+        $provider = new class () implements MetadataProviderInterface {
+            public function provide(EventInterface $event): Metadata
+            {
+                return new Metadata()->with('tenantId', 'other');
+            }
+        };
+        $eventStore = new EventStore($this->adapter, $this->eventBus, metadataProvider: $provider);
+        $model = $eventStore->loadModel(
+            ReplayRecordingModel::class,
+            new Query(Identifier::is('studentId', '1'), MetadataFilter::is('tenantId', 'acme')),
+        );
+        $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
+
+        $this->expectException(EventNotCoveredException::class);
+        $eventStore->storeChanges($model);
+    }
+
+    #[Test]
+    public function no_events_disables_the_coverage_check(): void
+    {
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new NoEvents());
+        $model->recordEvent(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        $this->eventStore->storeChanges($model);
+
+        $this->assertCount(1, $this->adapter->fetch(new AllEvents(), ReadOptions::forward()));
+    }
+
+    #[Test]
+    public function it_detects_a_concurrent_decision(): void
+    {
+        $selection = new Query(Identifier::is('studentId', '1'));
+        $first = $this->eventStore->loadModel(ReplayRecordingModel::class, $selection);
+        $second = $this->eventStore->loadModel(ReplayRecordingModel::class, $selection);
+        $first->recordEvent(new StudentRegisteredEvent('1', 'John'));
+        $second->recordEvent(new StudentRegisteredEvent('1', 'Jane'));
+        $this->eventStore->storeChanges($first);
+
+        $this->expectException(ConcurrencyException::class);
+        $this->eventStore->storeChanges($second);
+    }
+
+    #[Test]
+    public function only_latest_keeps_the_protection_of_the_whole_selection(): void
+    {
+        $this->given(new StudentRegisteredEvent('1', 'John'));
+        $this->given(new StudentNameChangedEvent('1', 'John', 'James'));
+        $selection = new Query(Identifier::is('studentId', '1'));
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, $selection, onlyLatest: 1);
+        $model->recordEvent(new StudentNameChangedEvent('1', 'James', 'Jim'));
+        $this->given(new StudentNameChangedEvent('1', 'James', 'Joe'));
+
+        $this->expectException(ConcurrencyException::class);
+        $this->eventStore->storeChanges($model);
+    }
+
+    #[Test]
+    public function it_refuses_an_adapter_that_returns_another_number_of_events(): void
+    {
+        $adapter = new class () implements AdapterInterface {
+            private InMemoryEventStoreAdapter $inner;
+
+            public function __construct()
+            {
+                $this->inner = new InMemoryEventStoreAdapter();
+            }
+
+            public function readForDecision(NoEvents|AllEvents|Query $selection, ?int $onlyLatest = null): DecisionRead
+            {
+                return $this->inner->readForDecision($selection, $onlyLatest);
+            }
+
+            public function fetch(NoEvents|AllEvents|Query $selection, ReadOptions $options): SequencedEvents
+            {
+                return $this->inner->fetch($selection, $options);
+            }
+
+            public function append(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): PendingEvents
+            {
+                $this->inner->append($events, $time, $condition);
+                return new PendingEvents();
+            }
+
+            public function purge(): void
+            {
+            }
+        };
+        $eventStore = new EventStore($adapter, $this->eventBus);
+        $model = $eventStore->loadModel(ReplayRecordingModel::class, new AllEvents());
+        $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
+
+        $this->expectException(UnexpectedAppendResultException::class);
+        $eventStore->storeChanges($model);
     }
 
     private function given(EventInterface $event, Metadata $metadata = new Metadata()): void

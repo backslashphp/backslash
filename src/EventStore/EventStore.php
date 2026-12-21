@@ -75,6 +75,11 @@ final class EventStore implements EventStoreInterface
         return $this->chain->loadModel($modelClass, $selection, $onlyLatest);
     }
 
+    public function storeChanges(ModelInterface $model): void
+    {
+        $this->chain->storeChanges($model);
+    }
+
     private function chainMiddlewares(): void
     {
         $this->chain = array_reduce(
