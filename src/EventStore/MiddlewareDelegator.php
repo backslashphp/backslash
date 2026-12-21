@@ -42,4 +42,12 @@ final class MiddlewareDelegator implements EventStoreInterface
     {
         return $this->middleware->fetch($selection, $options, $this->next);
     }
+
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after = new SequencePosition(0),
+        int $pageSize = 500,
+    ): void {
+        $this->middleware->inspect($inspector, $after, $pageSize, $this->next);
+    }
 }

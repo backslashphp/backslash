@@ -113,4 +113,25 @@ final class EventStoreCore implements EventStoreInterface
     {
         return $this->adapter->fetch($selection, $options ?? ReadOptions::forward());
     }
+
+    /**
+     * Reads the adapter directly, page after page: the middlewares of fetch() do not see the pages of inspect().
+     */
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after = new SequencePosition(0),
+        int $pageSize = 500,
+    ): void {
+        if ($pageSize < 1) {
+            throw new InvalidArgumentException(sprintf('The page size must be at least 1, got %d.', $pageSize));
+        }
+        $selection = $inspector->getQuery();
+        do {
+            $events = $this->adapter->fetch($selection, ReadOptions::forward($after, $pageSize));
+            foreach ($events as $event) {
+                $inspector->inspect($event);
+            }
+            $after = $events->last()?->position ?? $after;
+        } while (count($events) === $pageSize);
+    }
 }

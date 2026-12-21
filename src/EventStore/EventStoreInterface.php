@@ -44,4 +44,17 @@ interface EventStoreInterface
      * order: pass a limit to read a large volume by pages.
      */
     public function fetch(NoEvents|AllEvents|Query $selection, ?ReadOptions $options = null): SequencedEvents;
+
+    /**
+     * Passes every committed event of the inspector's selection to the inspector, in order, reading them by pages.
+     * The call returns once the whole selection has been inspected.
+     *
+     * @param  SequencePosition         $after    Exclusive: resumes after the last position an inspector processed.
+     * @throws InvalidArgumentException If $pageSize is lower than 1.
+     */
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after = new SequencePosition(0),
+        int $pageSize = 500,
+    ): void;
 }

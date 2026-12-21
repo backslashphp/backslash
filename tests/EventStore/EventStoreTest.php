@@ -309,6 +309,61 @@ class EventStoreTest extends TestCase
         $this->assertCount(1, $events);
     }
 
+    #[Test]
+    public function inspect_passes_every_event_in_order_across_pages(): void
+    {
+        foreach (range(1, 5) as $i) {
+            $this->given(new StudentRegisteredEvent((string) $i, 'Student ' . $i));
+        }
+        $inspector = new TestInspector();
+
+        $this->eventStore->inspect($inspector, pageSize: 2);
+
+        $this->assertEquals([1, 2, 3, 4, 5], $inspector->positions);
+    }
+
+    #[Test]
+    public function inspect_resumes_after_a_position(): void
+    {
+        foreach (range(1, 5) as $i) {
+            $this->given(new StudentRegisteredEvent((string) $i, 'Student ' . $i));
+        }
+        $inspector = new TestInspector();
+
+        $this->eventStore->inspect($inspector, after: new SequencePosition(3), pageSize: 2);
+
+        $this->assertEquals([4, 5], $inspector->positions);
+    }
+
+    #[Test]
+    public function inspect_reads_the_selection_of_the_inspector(): void
+    {
+        $this->given(new StudentRegisteredEvent('1', 'John'));
+        $this->given(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+        $this->given(new StudentNameChangedEvent('1', 'John', 'James'));
+        $inspected = [];
+        $inspector = new CallableInspector(
+            function (SequencedEvent $event) use (&$inspected): void {
+                $inspected[] = $event->event;
+            },
+            new Query(Identifier::is('studentId', '1')),
+        );
+
+        $this->eventStore->inspect($inspector);
+
+        $this->assertEquals(
+            [new StudentRegisteredEvent('1', 'John'), new StudentNameChangedEvent('1', 'John', 'James')],
+            $inspected,
+        );
+    }
+
+    #[Test]
+    public function inspect_refuses_a_page_size_lower_than_one(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->eventStore->inspect(new TestInspector(), pageSize: 0);
+    }
+
     private function given(EventInterface $event, Metadata $metadata = new Metadata()): void
     {
         $this->adapter->append(

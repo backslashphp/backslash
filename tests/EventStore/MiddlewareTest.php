@@ -7,6 +7,7 @@ namespace Backslash\EventStore;
 use Backslash\EventBus\EventBus;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
+use Backslash\Shared\Event\StudentRegisteredEvent;
 use Backslash\Shared\Output;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,20 @@ class MiddlewareTest extends TestCase
         $this->eventStore->fetch(new AllEvents());
 
         $this->assertEquals($this->expectedOrder('fetch'), $this->output->read());
+    }
+
+    #[Test]
+    public function inspect_goes_through_the_middlewares_but_its_pages_do_not_go_through_fetch(): void
+    {
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new NoEvents());
+        $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
+        $model->recordEvent(new StudentRegisteredEvent('2', 'Mary'));
+        $this->eventStore->storeChanges($model);
+        $this->output->clear();
+
+        $this->eventStore->inspect(new TestInspector(), pageSize: 1);
+
+        $this->assertEquals($this->expectedOrder('inspect'), $this->output->read());
     }
 
     /** @return list<string> */

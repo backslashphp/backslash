@@ -4,30 +4,32 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\RecordedEvent;
+use Backslash\Event\SequencedEvent;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
 
 final class CallableInspector implements InspectorInterface
 {
-    /** @var callable */
+    /** @var callable(SequencedEvent): void */
     private $callable;
 
-    private ?Query $query;
+    private NoEvents|AllEvents|Query $selection;
 
-    public function __construct(callable $callable, ?Query $query)
+    /** @param callable(SequencedEvent): void $callable */
+    public function __construct(callable $callable, NoEvents|AllEvents|Query $selection)
     {
         $this->callable = $callable;
-        $this->query = $query;
+        $this->selection = $selection;
     }
 
-    public function getQuery(): ?Query
+    public function getQuery(): NoEvents|AllEvents|Query
     {
-        return $this->query;
+        return $this->selection;
     }
 
-    public function inspect(RecordedEvent $recordedEvent): void
+    public function inspect(SequencedEvent $event): void
     {
-        $callable = $this->callable;
-        $callable($recordedEvent);
+        ($this->callable)($event);
     }
 }

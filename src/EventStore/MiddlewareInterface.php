@@ -34,4 +34,11 @@ interface MiddlewareInterface
         ?ReadOptions $options,
         EventStoreInterface $next,
     ): SequencedEvents;
+
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after,
+        int $pageSize,
+        EventStoreInterface $next,
+    ): void;
 }

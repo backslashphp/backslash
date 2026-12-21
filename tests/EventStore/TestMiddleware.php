@@ -52,4 +52,15 @@ class TestMiddleware implements MiddlewareInterface
         $this->output->write('after fetch ' . $this->name);
         return $events;
     }
+
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after,
+        int $pageSize,
+        EventStoreInterface $next,
+    ): void {
+        $this->output->write('before inspect ' . $this->name);
+        $next->inspect($inspector, $after, $pageSize);
+        $this->output->write('after inspect ' . $this->name);
+    }
 }

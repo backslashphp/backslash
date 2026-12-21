@@ -86,6 +86,14 @@ final class EventStore implements EventStoreInterface
         return $this->chain->fetch($selection, $options);
     }
 
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after = new SequencePosition(0),
+        int $pageSize = 500,
+    ): void {
+        $this->chain->inspect($inspector, $after, $pageSize);
+    }
+
     private function chainMiddlewares(): void
     {
         $this->chain = array_reduce(
