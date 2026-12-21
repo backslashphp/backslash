@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
@@ -12,6 +11,7 @@ use Backslash\Shared\Event\StudentNameChangedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use DateTimeImmutable;
 
 class EventHandlingTest extends TestCase
 {
@@ -26,8 +26,8 @@ class EventHandlingTest extends TestCase
         $bus->subscribe(StudentNameChangedEvent::class, $handler2);
 
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
         );
 
         $this->assertEmpty($handler1->getHandledEvents());
@@ -51,8 +51,8 @@ class EventHandlingTest extends TestCase
         $bus->subscribeAll($globalHandler);
 
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
         );
 
         $this->assertEmpty($globalHandler->getHandledEvents());
@@ -75,7 +75,7 @@ class EventHandlingTest extends TestCase
         $bus->subscribeAll($globalHandler);
 
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
 
         $bus->publish($stream);
@@ -99,7 +99,7 @@ class EventHandlingTest extends TestCase
         $bus->subscribeAll($globalHandler2);
 
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
 
         $bus->publish($stream);
@@ -120,7 +120,7 @@ class EventHandlingTest extends TestCase
         $bus->subscribeAll($handler);
 
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
 
         $bus->publish($stream);

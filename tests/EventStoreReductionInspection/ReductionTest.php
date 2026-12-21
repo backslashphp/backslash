@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\EventStoreReductionInspection;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
@@ -14,6 +13,7 @@ use Backslash\Shared\Event\StudentRegisteredEvent;
 use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use DateTimeImmutable;
 
 class ReductionTest extends TestCase
 {
@@ -22,8 +22,8 @@ class ReductionTest extends TestCase
     {
         $eventStore = new EventStore(InMemorySqliteEventStoreFactory::build());
         $eventStore->append(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new CourseCreatedEvent('A', 'FR101', 'French 101'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new CourseCreatedEvent('A', 'FR101', 'French 101'), new Metadata(), new DateTimeImmutable()),
         ), null, null);
         $reduction = new EventStoreReductionInspection($eventStore->getAdapter());
 

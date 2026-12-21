@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\Scenario;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
@@ -12,6 +11,7 @@ use Backslash\EventBus\EventBus;
 use Backslash\Shared\Event\StudentRegisteredEvent;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use DateTimeImmutable;
 
 class ScenarioEventBusMiddlewareTest extends TestCase
 {
@@ -24,7 +24,7 @@ class ScenarioEventBusMiddlewareTest extends TestCase
         $eventBus = new EventBus();
         $eventBus->addMiddleware($trace);
         $eventBus->publish(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         ));
 
         $this->assertEmpty($trace->getTracedEvents());
@@ -39,7 +39,7 @@ class ScenarioEventBusMiddlewareTest extends TestCase
         $eventBus = new EventBus();
         $eventBus->addMiddleware($trace);
         $eventBus->publish(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         ));
 
         $this->assertCount(1, $trace->getTracedEvents());
@@ -81,7 +81,7 @@ class ScenarioEventBusMiddlewareTest extends TestCase
         });
 
         $eventBus->publish(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         ));
 
         $this->assertEquals(0, $publishedCount, 'Event should not be published when blocking is enabled');
@@ -108,7 +108,7 @@ class ScenarioEventBusMiddlewareTest extends TestCase
         });
 
         $eventBus->publish(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         ));
 
         $this->assertEquals(1, $publishedCount, 'Event should be published after unblocking');

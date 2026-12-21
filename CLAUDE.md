@@ -114,7 +114,7 @@ EventBus.publish() → EventHandlers (Projectors)
 - `ToArrayTrait.php` - Auto-serialization using reflection
 
 **`Clock/`** - Time management
-- `Clock.php` - PSR Clock interface implementation
+- `SystemClock.php` - PSR `ClockInterface` reading the system time, used by default
 
 **`MetadataProvider/`** - Metadata of new events
 - `MetadataProviderInterface.php` - Provides the metadata of an event when the model records it

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Backslash\Model;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\EventInterface;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
+use DateTimeImmutable;
 
 trait ModelTrait
 {
@@ -38,7 +38,7 @@ trait ModelTrait
 
     protected function record(EventInterface $event): void
     {
-        $recordedEvent = RecordedEvent::create($event, new Metadata(), Clock::now());
+        $recordedEvent = RecordedEvent::create($event, new Metadata(), new DateTimeImmutable());
         $this->_apply($recordedEvent);
         $this->_changes = $this->_changes->withRecordedEvents($recordedEvent);
     }

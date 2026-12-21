@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\StreamPublishingInspection;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
@@ -18,6 +17,7 @@ use Backslash\Shared\SqliteEventStore\InMemorySqliteEventStoreFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use DateTimeImmutable;
 
 class InspectorTest extends TestCase
 {
@@ -30,9 +30,9 @@ class InspectorTest extends TestCase
 
         $eventStore = new EventStore(InMemorySqliteEventStoreFactory::build());
         $eventStore->append(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new StudentRegisteredEvent('3', 'Mark'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new StudentRegisteredEvent('3', 'Mark'), new Metadata(), new DateTimeImmutable()),
         ), null, null);
 
         $eventStore->inspect(new Inspector($eventBus, null));
@@ -47,10 +47,10 @@ class InspectorTest extends TestCase
 
         $eventStore = new EventStore(InMemorySqliteEventStoreFactory::build());
         $eventStore->append(new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new StudentRegisteredEvent('3', 'Mark'), new Metadata(), Clock::now()),
-            RecordedEvent::create(new CourseCreatedEvent('1', 'MATH-101', 'Maths'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new StudentRegisteredEvent('3', 'Mark'), new Metadata(), new DateTimeImmutable()),
+            RecordedEvent::create(new CourseCreatedEvent('1', 'MATH-101', 'Maths'), new Metadata(), new DateTimeImmutable()),
         ), null, null);
 
         $eventStore->inspect(new Inspector($eventBus, new Query(EventClass::in(CourseCreatedEvent::class))));

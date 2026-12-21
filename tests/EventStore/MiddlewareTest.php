@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
@@ -13,6 +12,7 @@ use Backslash\Shared\Event\StudentRegisteredEvent;
 use Backslash\Shared\EventStore\TestAdapter;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use DateTimeImmutable;
 
 class MiddlewareTest extends TestCase
 {
@@ -21,7 +21,7 @@ class MiddlewareTest extends TestCase
     {
         $store = new EventStore(new TestAdapter());
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
         $store->append($stream, null, null);
 
@@ -45,7 +45,7 @@ class MiddlewareTest extends TestCase
         $output = [];
 
         $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), Clock::now()),
+            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
         );
         $store->append($stream, null, null);
         $this->assertEquals(

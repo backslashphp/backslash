@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\SqliteEventStore;
 
-use Backslash\Clock\Clock;
 use Backslash\Event\Metadata;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
@@ -42,16 +41,16 @@ class SqliteEventStoreTest extends TestCase
 
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
-                RecordedEvent::create(new StudentRegisteredEvent('2', 'Mary'), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+                RecordedEvent::create(new StudentRegisteredEvent('2', 'Mary'), new Metadata(), new DateTimeImmutable()),
             ),
             null,
             null,
         );
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentNameChangedEvent('2', 'Mary', 'Anna'), new Metadata(), Clock::now()),
-                RecordedEvent::create(new StudentPreferredColorChangedEvent('1', ['blue', 'green']), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentNameChangedEvent('2', 'Mary', 'Anna'), new Metadata(), new DateTimeImmutable()),
+                RecordedEvent::create(new StudentPreferredColorChangedEvent('1', ['blue', 'green']), new Metadata(), new DateTimeImmutable()),
             ),
             null,
             null,
@@ -80,7 +79,7 @@ class SqliteEventStoreTest extends TestCase
 
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
             ),
             null,
             null,
@@ -91,7 +90,7 @@ class SqliteEventStoreTest extends TestCase
 
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'Joe'), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'Joe'), new Metadata(), new DateTimeImmutable()),
             ),
             $query,
             $storedEvents->getHighestSequence(),
@@ -99,7 +98,7 @@ class SqliteEventStoreTest extends TestCase
 
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'Joe'), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'Joe'), new Metadata(), new DateTimeImmutable()),
             ),
             $query,
             $storedEvents->getHighestSequence(),
@@ -115,7 +114,7 @@ class SqliteEventStoreTest extends TestCase
 
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
             ),
             $query,
             $storedEvents->getHighestSequence(),
@@ -125,7 +124,7 @@ class SqliteEventStoreTest extends TestCase
 
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentRegisteredEvent('1', 'Joe'), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentRegisteredEvent('1', 'Joe'), new Metadata(), new DateTimeImmutable()),
             ),
             $query,
             $storedEvents->getHighestSequence(),
@@ -172,7 +171,7 @@ class SqliteEventStoreTest extends TestCase
         $colors = array_map(fn (int $i): string => 'color-' . $i, range(1, 11000));
         $this->store->append(
             new RecordedEventStream(
-                RecordedEvent::create(new StudentPreferredColorChangedEvent('1', $colors), new Metadata(), Clock::now()),
+                RecordedEvent::create(new StudentPreferredColorChangedEvent('1', $colors), new Metadata(), new DateTimeImmutable()),
             ),
             null,
             null,
