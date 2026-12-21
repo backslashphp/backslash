@@ -8,7 +8,7 @@ use DateTimeImmutable;
 
 /**
  * An event written to the event store, with the time it was stored at, but without its sequence position: an event
- * store may only assign positions at commit. Event handlers and models receive pending events.
+ * store may only assign positions at commit. Event handlers receive pending events.
  */
 final readonly class PendingEvent
 {

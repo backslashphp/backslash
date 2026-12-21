@@ -7,6 +7,10 @@ namespace Backslash\Event;
 use ReflectionClass;
 use RuntimeException;
 
+/**
+ * Implements toArray() and fromArray() for an event whose properties are the parameters of its constructor, with the
+ * same names, holding scalar values or arrays of scalar values. A variadic parameter is stored as an array.
+ */
 trait ToArrayTrait
 {
     public function toArray(): array
@@ -14,6 +18,9 @@ trait ToArrayTrait
         return get_object_vars($this);
     }
 
+    /**
+     * @throws RuntimeException If a required constructor parameter has no value in the array.
+     */
     public static function fromArray(array $data): EventInterface
     {
         $class = new ReflectionClass(__CLASS__);

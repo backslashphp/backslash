@@ -6,6 +6,10 @@ namespace Backslash\Event;
 
 use NoDiscard;
 
+/**
+ * Technical information stored with an event, such as a correlation ID, the user or the tenant, as string values by
+ * key. It is given by the metadata provider when a model records the event, and read back with the event.
+ */
 final readonly class Metadata
 {
     /** @var array<string, string> */
@@ -16,6 +20,9 @@ final readonly class Metadata
         $this->data = [];
     }
 
+    /**
+     * Returns the value of the key, or null if the key is absent.
+     */
     public function get(string $key): ?string
     {
         return $this->data[$key] ?? null;
@@ -26,6 +33,9 @@ final readonly class Metadata
         return array_key_exists($key, $this->data);
     }
 
+    /**
+     * Returns a copy with the value added, or replaced if the key is already present.
+     */
     #[NoDiscard]
     public function with(string $key, string $value): self
     {

@@ -35,6 +35,9 @@ final readonly class SequencedEvent
         $this->position = $position;
     }
 
+    /**
+     * Returns the same event as event handlers receive it, for example to publish it again during a rebuild.
+     */
     public function withoutPosition(): PendingEvent
     {
         return new PendingEvent($this->event, $this->metadata, $this->time);
