@@ -27,7 +27,7 @@ class QueryMatcherTest extends TestCase
     #[Test]
     public function it_matches_nothing_with_no_events(): void
     {
-        $this->assertFalse((new QueryMatcher())->matches(
+        $this->assertFalse(new QueryMatcher()->matches(
             new NoEvents(),
             new StudentRegisteredEvent('1', 'John'),
             new EventMetadata(),
@@ -37,7 +37,7 @@ class QueryMatcherTest extends TestCase
     #[Test]
     public function it_matches_everything_with_all_events(): void
     {
-        $this->assertTrue((new QueryMatcher())->matches(
+        $this->assertTrue(new QueryMatcher()->matches(
             new AllEvents(),
             new StudentRegisteredEvent('1', 'John'),
             new EventMetadata(),
@@ -99,8 +99,8 @@ class QueryMatcherTest extends TestCase
     /** @return list<array{0: EventInterface, 1: EventMetadata}> */
     private static function events(): array
     {
-        $tenantA = (new EventMetadata())->with('tenantId', 'A');
-        $tenantB = (new EventMetadata())->with('tenantId', 'B');
+        $tenantA = new EventMetadata()->with('tenantId', 'A');
+        $tenantB = new EventMetadata()->with('tenantId', 'B');
         return [
             [new StudentRegisteredEvent('1', 'John'), $tenantA],
             [new StudentRegisteredEvent('2', 'Mary'), $tenantB],

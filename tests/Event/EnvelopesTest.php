@@ -16,10 +16,10 @@ class EnvelopesTest extends TestCase
     public function it_drops_the_position_of_a_sequenced_event(): void
     {
         $event = new StudentRegisteredEvent('1', 'John');
-        $metadata = (new Metadata())->with('tenantId', 'A');
+        $metadata = new Metadata()->with('tenantId', 'A');
         $time = new DateTimeImmutable('2026-01-01T10:00:00+00:00');
 
-        $pending = (new SequencedEvent($event, $metadata, $time, new SequencePosition(7)))->withoutPosition();
+        $pending = new SequencedEvent($event, $metadata, $time, new SequencePosition(7))->withoutPosition();
 
         $this->assertSame($event, $pending->event);
         $this->assertSame($metadata, $pending->metadata);
@@ -67,8 +67,8 @@ class EnvelopesTest extends TestCase
         $new = new NewEvent($event, new Metadata());
         $pending = new PendingEvent($event, new Metadata(), new DateTimeImmutable());
 
-        $this->assertSame([$new], (new NewEvents($new))->events);
-        $this->assertSame([$pending], (new PendingEvents($pending))->events);
+        $this->assertSame([$new], new NewEvents($new)->events);
+        $this->assertSame([$pending], new PendingEvents($pending)->events);
     }
 
     private function sequenced(int $position): SequencedEvent

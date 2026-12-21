@@ -21,14 +21,14 @@ class JsonSerializerTest extends TestCase
     public function it_fails_clearly_when_encoding_fails(): void
     {
         $this->expectException(SerializationException::class);
-        (new JsonSerializer())->serialize("\xB1\x31");
+        new JsonSerializer()->serialize("\xB1\x31");
     }
 
     #[Test]
     public function it_fails_clearly_when_decoding_fails(): void
     {
         $this->expectException(DeserializationException::class);
-        (new JsonSerializer())->deserialize('{not json');
+        new JsonSerializer()->deserialize('{not json');
     }
 
     #[Test]
@@ -36,6 +36,6 @@ class JsonSerializerTest extends TestCase
     {
         json_decode('{not json');
 
-        $this->assertSame('{}', (new JsonSerializer())->serialize([]));
+        $this->assertSame('{}', new JsonSerializer()->serialize([]));
     }
 }

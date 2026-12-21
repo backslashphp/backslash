@@ -16,7 +16,7 @@ class JsonMetadataSerializerTest extends TestCase
     public function it_round_trips_metadata_with_numeric_keys(): void
     {
         $serializer = new JsonMetadataSerializer();
-        $metadata = (new Metadata())->with('123', 'numeric')->with('foo', 'bar');
+        $metadata = new Metadata()->with('123', 'numeric')->with('foo', 'bar');
 
         $restored = $serializer->deserialize($serializer->serialize($metadata));
 
@@ -38,13 +38,13 @@ class JsonMetadataSerializerTest extends TestCase
     public function it_fails_clearly_on_invalid_utf8(): void
     {
         $this->expectException(SerializationException::class);
-        (new JsonMetadataSerializer())->serialize((new Metadata())->with('foo', "\xB1\x31"));
+        new JsonMetadataSerializer()->serialize(new Metadata()->with('foo', "\xB1\x31"));
     }
 
     #[Test]
     public function it_fails_clearly_on_invalid_json(): void
     {
         $this->expectException(DeserializationException::class);
-        (new JsonMetadataSerializer())->deserialize('{not json');
+        new JsonMetadataSerializer()->deserialize('{not json');
     }
 }

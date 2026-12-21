@@ -24,7 +24,7 @@ class MetadataTest extends TestCase
     #[Test]
     public function it_replaces_a_value(): void
     {
-        $metadata = (new Metadata())->with('tenantId', 'A')->with('tenantId', 'B');
+        $metadata = new Metadata()->with('tenantId', 'A')->with('tenantId', 'B');
 
         $this->assertSame(['tenantId' => 'B'], $metadata->toArray());
     }
@@ -32,7 +32,7 @@ class MetadataTest extends TestCase
     #[Test]
     public function it_keeps_numeric_keys(): void
     {
-        $metadata = (new Metadata())->with('123', 'first')->with('456', 'second');
+        $metadata = new Metadata()->with('123', 'first')->with('456', 'second');
 
         $this->assertSame('first', $metadata->get('123'));
         $this->assertSame('second', $metadata->get('456'));

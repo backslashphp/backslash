@@ -26,7 +26,7 @@ class SequencePositionTest extends TestCase
     #[Test]
     public function it_accepts_zero(): void
     {
-        $this->assertSame(0, (new SequencePosition(0))->value);
+        $this->assertSame(0, new SequencePosition(0)->value);
     }
 
     #[Test]
