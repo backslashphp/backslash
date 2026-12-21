@@ -16,6 +16,9 @@ final readonly class ProjectionDescriptor
     /** @var class-string<ProjectionInterface> */
     public string $class;
 
+    /** A key unique to the identifier and class, to index projections. */
+    public string $key;
+
     /**
      * @param class-string<ProjectionInterface> $class
      */
@@ -23,18 +26,11 @@ final readonly class ProjectionDescriptor
     {
         $this->id = $id;
         $this->class = $class;
+        $this->key = $id . '-' . $class;
     }
 
     public static function fromProjection(ProjectionInterface $projection): self
     {
         return new self($projection->getId(), $projection::class);
-    }
-
-    /**
-     * Returns a key unique to the identifier and class, to index projections.
-     */
-    public function getKey(): string
-    {
-        return $this->id . '-' . $this->class;
     }
 }

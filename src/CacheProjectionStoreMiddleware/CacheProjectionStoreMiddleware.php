@@ -20,7 +20,7 @@ final class CacheProjectionStoreMiddleware implements MiddlewareInterface
 
     public function find(string $id, string $class, ProjectionStoreInterface $next): ProjectionInterface
     {
-        $key = new ProjectionDescriptor($id, $class)->getKey();
+        $key = new ProjectionDescriptor($id, $class)->key;
         if (array_key_exists($key, $this->cache)) {
             return $this->cache[$key];
         }
@@ -31,7 +31,7 @@ final class CacheProjectionStoreMiddleware implements MiddlewareInterface
 
     public function has(string $id, string $class, ProjectionStoreInterface $next): bool
     {
-        $key = new ProjectionDescriptor($id, $class)->getKey();
+        $key = new ProjectionDescriptor($id, $class)->key;
         if (array_key_exists($key, $this->cache)) {
             return true;
         }
@@ -41,14 +41,14 @@ final class CacheProjectionStoreMiddleware implements MiddlewareInterface
     public function store(ProjectionInterface $projection, ProjectionStoreInterface $next): void
     {
         $next->store($projection);
-        $key = ProjectionDescriptor::fromProjection($projection)->getKey();
+        $key = ProjectionDescriptor::fromProjection($projection)->key;
         $this->cache[$key] = $projection;
     }
 
     public function remove(string $id, string $class, ProjectionStoreInterface $next): void
     {
         $next->remove($id, $class);
-        $key = new ProjectionDescriptor($id, $class)->getKey();
+        $key = new ProjectionDescriptor($id, $class)->key;
         unset($this->cache[$key]);
     }
 

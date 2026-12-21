@@ -21,15 +21,15 @@ final class UnitOfWork
     public function store(ProjectionInterface $projection): void
     {
         $descriptor = ProjectionDescriptor::fromProjection($projection);
-        $this->store[$descriptor->getKey()] = $projection;
-        unset($this->remove[$descriptor->getKey()]);
+        $this->store[$descriptor->key] = $projection;
+        unset($this->remove[$descriptor->key]);
     }
 
     public function remove(string $id, string $class): void
     {
         $descriptor = new ProjectionDescriptor($id, $class);
-        $this->remove[$descriptor->getKey()] = $descriptor;
-        unset($this->store[$descriptor->getKey()]);
+        $this->remove[$descriptor->key] = $descriptor;
+        unset($this->store[$descriptor->key]);
     }
 
     /** @return ProjectionInterface[] */
@@ -41,7 +41,7 @@ final class UnitOfWork
     public function getOneStored(string $id, string $class): ?ProjectionInterface
     {
         $descriptor = new ProjectionDescriptor($id, $class);
-        return $this->store[$descriptor->getKey()] ?? null;
+        return $this->store[$descriptor->key] ?? null;
     }
 
     /** @return ProjectionDescriptor[] */
@@ -53,12 +53,12 @@ final class UnitOfWork
     public function hasStored(string $id, string $class): bool
     {
         $descriptor = new ProjectionDescriptor($id, $class);
-        return isset($this->store[$descriptor->getKey()]);
+        return isset($this->store[$descriptor->key]);
     }
 
     public function hasRemoved(string $id, string $class): bool
     {
         $descriptor = new ProjectionDescriptor($id, $class);
-        return isset($this->remove[$descriptor->getKey()]);
+        return isset($this->remove[$descriptor->key]);
     }
 }
