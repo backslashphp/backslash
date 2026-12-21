@@ -18,6 +18,7 @@ class MiddlewareTest extends TestCase
         $mw3 = new TestMiddleware('mw3', $output);
 
         $bus = new Dispatcher();
+        $bus->registerHandler(TestCommand::class, new SuccessfulCommandHandler());
         $bus->addMiddleware($mw1);
         $bus->addMiddleware($mw2);
         $bus->addMiddleware($mw3);
@@ -45,6 +46,7 @@ class MiddlewareTest extends TestCase
         $inner = new TestMiddleware('inner', $output);
 
         $bus = new Dispatcher();
+        $bus->registerHandler(TestCommand::class, new SuccessfulCommandHandler());
         $bus->addMiddleware($outer);
         $bus->addInnerMiddleware($inner);
 

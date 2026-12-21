@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace Backslash\CommandDispatcher;
 
+/**
+ * @internal
+ */
 final class Router implements DispatcherInterface
 {
-    /** @var HandlerInterface[] */
-    private array $map;
+    /** @var array<string, HandlerInterface> */
+    private array $map = [];
 
     public function dispatch(object $command): void
     {
-        $name = $command::class;
-        if (isset($this->map[$name])) {
-            $this->map[$name]->handle($command);
+        $handler = $this->map[$command::class] ?? null;
+        if ($handler === null) {
+            throw CommandHandlerNotFoundException::forCommand($command);
         }
+        $handler->handle($command);
     }
 
     public function registerHandler(string $commandClass, HandlerInterface $handler): void

@@ -44,7 +44,8 @@ EventBus.publish() → EventHandlers (Projectors)
 **`CommandDispatcher/`** - Routes commands to handlers
 - `Dispatcher.php` - Main dispatcher with middleware support
 - `HandlerInterface.php` - Contract for command handlers
-- `HandleCommandTrait.php` - Auto-routes to `handle{CommandName}` methods
+- `HandleCommandTrait.php` - Auto-routes to `handle{CommandName}` methods, throws `HandlerMethodNotFoundException`
+- `CommandHandlerNotFoundException.php` - Thrown when a command is dispatched without a registered handler
 
 **`Model/`** - Base classes for models
 - `AbstractModel.php` - Base class for domain models
@@ -434,7 +435,7 @@ private function handleStudentRegistered(
 ### Command Dispatcher
 
 ```php
-// Dispatch a command
+// Dispatch a command (CommandHandlerNotFoundException if no handler is registered)
 $dispatcher->dispatch($command);
 
 // Register a handler

@@ -6,7 +6,6 @@ namespace Backslash\CommandDispatcher;
 
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 class CommandHandlerTraitTest extends TestCase
 {
@@ -22,12 +21,22 @@ class CommandHandlerTraitTest extends TestCase
     #[Test]
     public function it_throws_an_exception_if_no_handler_method_implemented(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(HandlerMethodNotFoundException::class);
         $this->expectExceptionMessage(
-            'Function "handleTestCommand" must be implemented in class ' . FailingCommandHandler::class,
+            'Command handler ' . FailingCommandHandler::class . ' cannot handle command ' . TestCommand::class
+            . ': method "handleTestCommand" must be implemented.',
         );
         $bus = new Dispatcher();
         $bus->registerHandler(TestCommand::class, new FailingCommandHandler());
+        $bus->dispatch(new TestCommand());
+    }
+
+    #[Test]
+    public function it_throws_an_exception_if_no_handler_is_registered(): void
+    {
+        $this->expectException(CommandHandlerNotFoundException::class);
+        $this->expectExceptionMessage('No handler is registered for command ' . TestCommand::class . '.');
+        $bus = new Dispatcher();
         $bus->dispatch(new TestCommand());
     }
 }
