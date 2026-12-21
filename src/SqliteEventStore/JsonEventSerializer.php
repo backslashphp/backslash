@@ -12,6 +12,10 @@ use Backslash\Serializer\SerializationException;
 use InvalidArgumentException;
 use JsonException;
 
+/**
+ * Serializes an event to the JSON of its toArray(), and rebuilds it with fromArray() from the class the event name
+ * mapper gives for its stored name.
+ */
 final class JsonEventSerializer implements AdapterInterface
 {
     private EventNameMapperInterface $eventNameMapper;
@@ -21,6 +25,9 @@ final class JsonEventSerializer implements AdapterInterface
         $this->eventNameMapper = $eventNameMapper;
     }
 
+    /**
+     * @throws InvalidArgumentException If the value is not an event.
+     */
     public function serialize(mixed $value): string
     {
         if (!$value instanceof EventInterface) {
@@ -36,6 +43,10 @@ final class JsonEventSerializer implements AdapterInterface
         }
     }
 
+    /**
+     * @param  string|null              $type The stored name of the event.
+     * @throws InvalidArgumentException If the type is missing.
+     */
     public function deserialize(string $payload, ?string $type = null): mixed
     {
         if (is_null($type)) {

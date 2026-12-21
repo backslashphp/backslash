@@ -11,6 +11,8 @@ use Backslash\EventStore\Query\Query;
 /**
  * Translates a selection into a SQL condition on the `event_store` table. NoEvents never reaches SQL: the adapter
  * handles it without a query.
+ *
+ * @internal
  */
 final class QueryToWhereClause
 {
@@ -32,6 +34,9 @@ final class QueryToWhereClause
         $this->eventNameMapper = $eventNameMapper;
     }
 
+    /**
+     * Returns the condition, with a placeholder for each value.
+     */
     public function getStatement(): string
     {
         if (!$this->resolved) {
@@ -40,6 +45,9 @@ final class QueryToWhereClause
         return $this->statement;
     }
 
+    /**
+     * Returns the values to bind, in the order of their placeholders.
+     */
     public function getValues(): array
     {
         if (!$this->resolved) {

@@ -11,8 +11,14 @@ use Backslash\Serializer\SerializationException;
 use InvalidArgumentException;
 use JsonException;
 
+/**
+ * Serializes metadata to a JSON object, and back. The type is ignored.
+ */
 final class JsonMetadataSerializer implements AdapterInterface
 {
+    /**
+     * @throws InvalidArgumentException If the value is not a Metadata.
+     */
     public function serialize(mixed $value): string
     {
         if (!$value instanceof Metadata) {

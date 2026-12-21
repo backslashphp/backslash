@@ -23,6 +23,14 @@ use Backslash\Serializer\SerializerInterface;
 use DateTimeImmutable;
 use Pdo\Sqlite;
 
+/**
+ * Stores events in SQLite: one row per event in `event_store`, whose sequence is the event's position, and the
+ * identifiers and metadata in two indexed tables that queries filter on. The append condition is checked in the
+ * insert statement itself.
+ *
+ * Wrap storeChanges() in SqliteTransactionEventStoreMiddleware, so that the events, their projections and nested
+ * decisions are written in one transaction.
+ */
 final class SqliteEventStoreAdapter implements AdapterInterface
 {
     /** SQLite accepts at most 32766 bound variables per statement. */
@@ -48,6 +56,10 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     private SerializerInterface $metadataSerializer;
 
+    /**
+     * @param SerializerInterface $eventSerializer    Usually JsonEventSerializer, with the same event name mapper.
+     * @param SerializerInterface $metadataSerializer Usually JsonMetadataSerializer.
+     */
     public function __construct(
         Sqlite $pdo,
         EventNameMapperInterface $eventNameMapper,
@@ -60,6 +72,9 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         $this->metadataSerializer = $metadataSerializer;
     }
 
+    /**
+     * Creates the tables and indexes, if they do not exist yet.
+     */
     public function setupDatabase(): void
     {
         foreach (self::CREATE_STATEMENTS as $sql) {
@@ -168,8 +183,10 @@ final class SqliteEventStoreAdapter implements AdapterInterface
     }
 
     /**
-     * @return array{0: array{0: string, 1: array}, 1: array, 2: array} The conditional event insert with its values,
-     *                                                                  then the identifier rows and the metadata rows, each as [event index, name, value].
+     * Builds the conditional insert of the events with its values, then the identifier rows and the metadata rows,
+     * each as [event index, name, value].
+     *
+     * @return array{0: array{0: string, 1: array}, 1: array, 2: array}
      */
     private function buildEventInsert(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): array
     {
@@ -221,9 +238,12 @@ final class SqliteEventStoreAdapter implements AdapterInterface
     }
 
     /**
+     * Builds the inserts of the rows of a child table, as statements with their values, chunked to respect the limit
+     * of bound variables.
+     *
      * @param  array<array{0: int, 1: string, 2: string}> $rows      [event index, name, value]
      * @param  int[]                                      $sequences The sequence of each event, by event index.
-     * @return array<array{0: string, 1: array}>          Statements with their values, chunked to respect the variable limit.
+     * @return array<array{0: string, 1: array}>
      */
     private function buildChildInserts(string $tableName, array $rows, array $sequences): array
     {
