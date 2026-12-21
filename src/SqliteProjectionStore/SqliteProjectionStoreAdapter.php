@@ -14,6 +14,13 @@ use Pdo\Sqlite;
 
 final class SqliteProjectionStoreAdapter implements AdapterInterface
 {
+    private const string CREATE_STATEMENT = 'CREATE TABLE IF NOT EXISTS projection_store (
+        projection_id TEXT NOT NULL,
+        projection_class TEXT NOT NULL,
+        projection_payload BLOB NOT NULL,
+        PRIMARY KEY (projection_class, projection_id)
+    )';
+
     private Sqlite $pdo;
 
     private SerializerInterface $serializer;
@@ -22,6 +29,11 @@ final class SqliteProjectionStoreAdapter implements AdapterInterface
     {
         $this->pdo = $pdo;
         $this->serializer = $serializer;
+    }
+
+    public function setupDatabase(): void
+    {
+        $this->pdo->exec(self::CREATE_STATEMENT);
     }
 
     public function find(string $id, string $class): ProjectionInterface
@@ -103,10 +115,11 @@ final class SqliteProjectionStoreAdapter implements AdapterInterface
         $id = $projection->getId();
         $class = $projection::class;
         $payload = $this->serializer->serialize($projection);
-        $this->remove($id, $class);
 
         $sql = 'insert into projection_store (projection_id,projection_class,projection_payload) '
-            . 'values (:projectionId, :projectionClass, :projectionPayload)';
+            . 'values (:projectionId, :projectionClass, :projectionPayload) '
+            . 'on conflict (projection_class, projection_id) '
+            . 'do update set projection_payload = excluded.projection_payload';
         $query = $this->pdo->prepare($sql);
         $success = $query->execute(
             [

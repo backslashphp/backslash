@@ -79,7 +79,8 @@ EventBus.publish() → EventHandlers (Projectors)
 - `ProjectionStoreInterface.php` - Contract for projection storage
 - `ProjectionStore.php` - Wrapper with middleware support
 - `InMemoryProjectionStoreAdapter.php` - In-memory storage for testing
-- `SqliteProjectionStore/SqliteProjectionStoreAdapter.php` - SQLite storage
+- `SqliteProjectionStore/SqliteProjectionStoreAdapter.php` - SQLite storage, `setupDatabase()` creates the table and
+  `store()` upserts
 
 **`Projection/`** - Base classes for projections
 - `ProjectionInterface.php` - Contract for read models

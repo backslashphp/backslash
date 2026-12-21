@@ -14,6 +14,29 @@ use PHPUnit\Framework\TestCase;
 
 class SqliteProjectionStoreAdapterTest extends TestCase
 {
+    private Sqlite $pdo;
+
+    #[Test]
+    public function it_replaces_a_stored_projection(): void
+    {
+        $store = $this->createStore();
+        $store->store(new TestProjection('123'));
+        $store->commit();
+        $store->store(new TestProjection('123', 'updated'));
+        $store->commit();
+
+        $this->assertEquals(new TestProjection('123', 'updated'), $store->find('123', TestProjection::class));
+        $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM projection_store')->fetchColumn());
+    }
+
+    #[Test]
+    public function it_sets_up_the_database_more_than_once(): void
+    {
+        $this->createStore()->getAdapter()->setupDatabase();
+
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM projection_store')->fetchColumn());
+    }
+
     #[Test]
     public function it_persists_with_pdo(): void
     {
@@ -44,16 +67,10 @@ class SqliteProjectionStoreAdapterTest extends TestCase
 
     private function createStore(): ProjectionStore
     {
-        $pdo = new Sqlite('sqlite::memory:');
-        $pdo->exec(
-            'CREATE TABLE projection_store (
-                projection_id VARCHAR,
-                projection_class VARCHAR,
-                projection_payload BLOB
-            )',
-        );
-        $serializer = new Serializer(new SerializeFunctionSerializer());
+        $this->pdo = new Sqlite('sqlite::memory:');
+        $adapter = new SqliteProjectionStoreAdapter($this->pdo, new Serializer(new SerializeFunctionSerializer()));
+        $adapter->setupDatabase();
 
-        return new ProjectionStore(new SqliteProjectionStoreAdapter($pdo, $serializer));
+        return new ProjectionStore($adapter);
     }
 }
