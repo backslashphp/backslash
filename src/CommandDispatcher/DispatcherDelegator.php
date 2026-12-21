@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Backslash\CommandDispatcher;
 
+/**
+ * A link of the dispatcher's middleware chain: passes the command to its middleware, with the next link.
+ *
+ * @internal
+ */
 final class DispatcherDelegator implements DispatcherInterface
 {
     private MiddlewareInterface $middleware;

@@ -6,6 +6,9 @@ namespace Backslash\CommandDispatcher;
 
 use LogicException;
 
+/**
+ * A command was dispatched, but no handler is registered for its class.
+ */
 final class CommandHandlerNotFoundException extends LogicException
 {
     public static function forCommand(object $command): self

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Backslash\CommandDispatcher;
 
 /**
+ * The last link of the dispatcher's middleware chain: passes each command to the handler registered for its class.
+ *
  * @internal
  */
 final class Router implements DispatcherInterface
