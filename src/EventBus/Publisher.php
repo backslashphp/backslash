@@ -8,6 +8,9 @@ use Backslash\Event\PendingEvent;
 use Backslash\Event\PendingEvents;
 
 /**
+ * The last link of the event bus's middleware chain: passes each event to the handlers subscribed to its class, then
+ * to the handlers subscribed to every event.
+ *
  * @internal
  */
 final class Publisher implements EventPublisherInterface

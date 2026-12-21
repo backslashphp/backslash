@@ -7,6 +7,8 @@ namespace Backslash\EventBus;
 use Backslash\Event\PendingEvents;
 
 /**
+ * A link of the event bus's middleware chain: passes the events to its middleware, with the next link.
+ *
  * @internal
  */
 final class MiddlewareDelegator implements EventPublisherInterface

@@ -7,6 +7,9 @@ namespace Backslash\EventBus;
 use Backslash\Event\EventInterface;
 use LogicException;
 
+/**
+ * A handler using EventHandlerTrait received an event, but has no handle{EventName}() method for it.
+ */
 final class HandlerMethodNotFoundException extends LogicException
 {
     public static function forEvent(EventInterface $event, string $method, object $handler): self
