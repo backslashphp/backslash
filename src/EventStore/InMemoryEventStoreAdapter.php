@@ -8,7 +8,9 @@ use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvent;
 use Backslash\Event\PendingEvents;
 use Backslash\Event\SequencedEvent;
+use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
+use Backslash\EventStore\Query\Query;
 use Backslash\EventStore\Query\QueryMatcher;
 use DateTimeImmutable;
 
@@ -30,6 +32,23 @@ final class InMemoryEventStoreAdapter implements AdapterInterface
         $this->events = [];
         $this->lastPosition = 0;
         $this->matcher = new QueryMatcher();
+    }
+
+    public function readForDecision(NoEvents|AllEvents|Query $selection, ?int $onlyLatest = null): DecisionRead
+    {
+        if ($selection instanceof NoEvents) {
+            return new DecisionRead(new PendingEvents(), new SequencePosition(0));
+        }
+
+        $events = $this->select($selection);
+        if ($onlyLatest !== null) {
+            $events = array_slice(array_reverse($events), 0, $onlyLatest);
+        }
+
+        return new DecisionRead(
+            new PendingEvents(...array_map(fn (SequencedEvent $event): PendingEvent => $event->withoutPosition(), $events)),
+            $this->head(),
+        );
     }
 
     public function append(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): PendingEvents
@@ -58,6 +77,21 @@ final class InMemoryEventStoreAdapter implements AdapterInterface
     public function purge(): void
     {
         $this->events = [];
+    }
+
+    /** @return list<SequencedEvent> The events of the selection, in order. */
+    private function select(AllEvents|Query $selection): array
+    {
+        return array_values(array_filter(
+            $this->events,
+            fn (SequencedEvent $event): bool => $this->matcher->matches($selection, $event->event, $event->metadata),
+        ));
+    }
+
+    /** The position of the last stored event, or 0 if there is none. */
+    private function head(): SequencePosition
+    {
+        return array_last($this->events)?->position ?? new SequencePosition(0);
     }
 
     private function failsCondition(AppendCondition $condition): bool

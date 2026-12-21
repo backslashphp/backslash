@@ -11,7 +11,11 @@ use Backslash\EventNameMapper\EventNameMapperInterface;
 use Backslash\EventStore\AdapterInterface;
 use Backslash\EventStore\AppendCondition;
 use Backslash\EventStore\ConcurrencyException;
+use Backslash\EventStore\DecisionRead;
+use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
+use Backslash\EventStore\Query\Query;
+use Backslash\EventStore\SequencePosition;
 use Backslash\Serializer\SerializerInterface;
 use DateTimeImmutable;
 use Pdo\Sqlite;
@@ -58,6 +62,41 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         foreach (self::CREATE_STATEMENTS as $sql) {
             $this->pdo->exec($sql);
         }
+    }
+
+    public function readForDecision(NoEvents|AllEvents|Query $selection, ?int $onlyLatest = null): DecisionRead
+    {
+        if ($selection instanceof NoEvents) {
+            return new DecisionRead(new PendingEvents(), new SequencePosition(0));
+        }
+
+        $where = new QueryToWhereClause($selection, $this->eventNameMapper);
+        $direction = $onlyLatest !== null ? 'DESC' : 'ASC';
+        $events = sprintf(
+            'SELECT * FROM `event_store` WHERE %s ORDER BY `event_store`.`sequence` %s%s',
+            $where->getStatement(),
+            $direction,
+            $onlyLatest !== null ? sprintf(' LIMIT %d', $onlyLatest) : '',
+        );
+        // The head is joined to the events, so that both come from the same snapshot, and the head is read even when
+        // no event matches.
+        $stmt = $this->pdo->prepare(sprintf(
+            'SELECT `head`.`position` AS `head_position`, `events`.* FROM (SELECT IFNULL(MAX(`sequence`), 0) AS `position` FROM `event_store`) `head` LEFT JOIN (%s) `events` ON 1=1 ORDER BY `events`.`sequence` %s',
+            $events,
+            $direction,
+        ));
+        $stmt->execute($where->getValues());
+
+        $head = 0;
+        $pendingEvents = [];
+        while ($row = $stmt->fetch()) {
+            $head = (int) $row['head_position'];
+            if ($row['sequence'] !== null) {
+                $pendingEvents[] = $this->buildPendingEvent($row);
+            }
+        }
+
+        return new DecisionRead(new PendingEvents(...$pendingEvents), new SequencePosition($head));
     }
 
     public function append(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): PendingEvents
@@ -173,6 +212,15 @@ final class SqliteEventStoreAdapter implements AdapterInterface
             ];
         }
         return $statements;
+    }
+
+    private function buildPendingEvent(array $row): PendingEvent
+    {
+        return new PendingEvent(
+            $this->eventSerializer->deserialize($row['event_payload'], $row['event_name']),
+            $this->metadataSerializer->deserialize($row['event_metadata']),
+            new DateTimeImmutable($row['event_time']),
+        );
     }
 
     private function execute(array $statement): int

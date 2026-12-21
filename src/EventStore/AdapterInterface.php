@@ -6,6 +6,9 @@ namespace Backslash\EventStore;
 
 use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvents;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
+use Backslash\EventStore\Query\Query;
 use DateTimeImmutable;
 
 /**
@@ -14,6 +17,15 @@ use DateTimeImmutable;
  */
 interface AdapterInterface
 {
+    /**
+     * Reads the events a model needs for a decision, with the global head of the event store, atomically.
+     *
+     * NoEvents reads nothing, and its head is 0. With $onlyLatest, only the N most recent events of the selection are
+     * read, most recent first; otherwise every event is read, in order. Events may have no position yet: with a
+     * transactional event store, they include the events appended in the transaction.
+     */
+    public function readForDecision(NoEvents|AllEvents|Query $selection, ?int $onlyLatest = null): DecisionRead;
+
     /**
      * Appends the events if the condition holds, atomically.
      *

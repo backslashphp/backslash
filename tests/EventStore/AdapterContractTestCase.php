@@ -8,6 +8,7 @@ use Backslash\Event\EventInterface;
 use Backslash\Event\Metadata;
 use Backslash\Event\NewEvent;
 use Backslash\Event\NewEvents;
+use Backslash\Event\PendingEvent;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\EventClass;
 use Backslash\EventStore\Query\Identifier;
@@ -16,6 +17,7 @@ use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
 use Backslash\Shared\Event\CourseCreatedEvent;
 use Backslash\Shared\Event\StudentNameChangedEvent;
+use Backslash\Shared\Event\StudentPreferredColorChangedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\Test;
@@ -231,6 +233,137 @@ abstract class AdapterContractTestCase extends TestCase
 
         $this->append(new StudentRegisteredEvent('1', 'John'), new AppendCondition(new AllEvents()));
         $this->addToAssertionCount(1);
+    }
+
+    #[Test]
+    public function a_decision_read_of_no_events_reads_nothing_with_head_zero(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+
+        $read = $this->adapter->readForDecision(new NoEvents());
+
+        $this->assertTrue($read->events->isEmpty());
+        $this->assertEquals(new SequencePosition(0), $read->head);
+    }
+
+    #[Test]
+    public function a_decision_read_of_an_empty_store_has_head_zero(): void
+    {
+        $read = $this->adapter->readForDecision(new AllEvents());
+
+        $this->assertTrue($read->events->isEmpty());
+        $this->assertEquals(new SequencePosition(0), $read->head);
+    }
+
+    #[Test]
+    public function a_decision_read_returns_events_in_order_with_metadata_and_time(): void
+    {
+        $time = new DateTimeImmutable('2026-01-02T03:04:05.123456-05:00');
+        $metadata = new Metadata()->with('tenantId', 'acme');
+        $this->adapter->append(
+            new NewEvents(
+                new NewEvent(new StudentRegisteredEvent('1', 'John'), $metadata),
+                new NewEvent(new CourseCreatedEvent('A', 'FR101', 'French 101'), new Metadata()),
+            ),
+            $time,
+            new AppendCondition(new NoEvents()),
+        );
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
+
+        $read = $this->adapter->readForDecision(new AllEvents());
+
+        $this->assertEquals(
+            [
+                new StudentRegisteredEvent('1', 'John'),
+                new CourseCreatedEvent('A', 'FR101', 'French 101'),
+                new StudentNameChangedEvent('1', 'John', 'James'),
+            ],
+            array_map(fn (PendingEvent $event): EventInterface => $event->event, $read->events->events),
+        );
+        $this->assertEquals($metadata, $read->events->first()->metadata);
+        $this->assertEquals($time, $read->events->first()->time);
+        $this->assertEquals(new SequencePosition(3), $read->head);
+    }
+
+    #[Test]
+    public function a_decision_read_filters_with_the_query_and_returns_the_global_head(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+        $this->append(new StudentRegisteredEvent('2', 'Mary'));
+        $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        $read = $this->adapter->readForDecision(new Query(Identifier::is('studentId', '1')));
+
+        $this->assertCount(1, $read->events);
+        $this->assertEquals(new StudentRegisteredEvent('1', 'John'), $read->events->first()->event);
+        $this->assertEquals(new SequencePosition(3), $read->head);
+    }
+
+    #[Test]
+    public function a_decision_read_matches_one_value_of_a_multi_valued_identifier(): void
+    {
+        $this->append(new StudentPreferredColorChangedEvent('1', ['blue', 'green']));
+        $this->append(new StudentPreferredColorChangedEvent('2', ['red']));
+
+        $read = $this->adapter->readForDecision(new Query(Identifier::is('colors', 'green')));
+
+        $this->assertCount(1, $read->events);
+        $this->assertEquals(new StudentPreferredColorChangedEvent('1', ['blue', 'green']), $read->events->first()->event);
+    }
+
+    #[Test]
+    public function a_decision_read_of_the_latest_returns_the_most_recent_first(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
+        $this->append(new StudentNameChangedEvent('1', 'James', 'Jim'));
+        $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        $read = $this->adapter->readForDecision(new Query(Identifier::is('studentId', '1')), onlyLatest: 2);
+
+        $this->assertEquals(
+            [new StudentNameChangedEvent('1', 'James', 'Jim'), new StudentNameChangedEvent('1', 'John', 'James')],
+            array_map(fn (PendingEvent $event): EventInterface => $event->event, $read->events->events),
+        );
+        $this->assertEquals(new SequencePosition(4), $read->head);
+    }
+
+    #[Test]
+    public function a_decision_read_of_more_latest_than_stored_returns_them_all(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
+
+        $read = $this->adapter->readForDecision(new AllEvents(), onlyLatest: 10);
+
+        $this->assertEquals(
+            [new StudentNameChangedEvent('1', 'John', 'James'), new StudentRegisteredEvent('1', 'John')],
+            array_map(fn (PendingEvent $event): EventInterface => $event->event, $read->events->events),
+        );
+    }
+
+    #[Test]
+    public function the_head_is_a_valid_append_position(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+        $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+        $query = new Query(Identifier::is('studentId', '1'));
+        $read = $this->adapter->readForDecision($query);
+
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'), new AppendCondition($query, $read->head));
+
+        $this->expectException(ConcurrencyException::class);
+        $this->append(new StudentNameChangedEvent('1', 'John', 'Jim'), new AppendCondition($query, $read->head));
+    }
+
+    #[Test]
+    public function the_head_is_zero_after_a_purge(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+
+        $this->adapter->purge();
+
+        $this->assertEquals(new SequencePosition(0), $this->adapter->readForDecision(new AllEvents())->head);
     }
 
     protected function append(
