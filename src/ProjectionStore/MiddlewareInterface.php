@@ -6,13 +6,17 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * Runs logic around the calls of the projection store, such as caching or logging. A middleware receives every
+ * method, and passes the call to $next for the ones it does not need.
+ */
 interface MiddlewareInterface
 {
     /**
      * @template T of ProjectionInterface
      * @param  class-string<T>             $class
      * @return T
-     * @throws ProjectionNotFoundException
+     * @throws ProjectionNotFoundException If no projection of the class has this identifier.
      */
     public function find(string $id, string $class, ProjectionStoreInterface $next): ProjectionInterface;
 

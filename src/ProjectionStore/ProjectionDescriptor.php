@@ -6,6 +6,9 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * Identifies a projection by its identifier and class, without the projection itself, for example to remove it.
+ */
 final class ProjectionDescriptor
 {
     private string $id;
@@ -23,6 +26,9 @@ final class ProjectionDescriptor
         return new self($projection->getId(), $projection::class);
     }
 
+    /**
+     * Returns a key unique to the identifier and class, to index projections.
+     */
     public function getKey(): string
     {
         return $this->id . '-' . $this->class;

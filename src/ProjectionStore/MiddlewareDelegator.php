@@ -6,6 +6,11 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * A link of the projection store's middleware chain: passes each call to its middleware, with the next link.
+ *
+ * @internal
+ */
 final class MiddlewareDelegator implements ProjectionStoreInterface
 {
     private MiddlewareInterface $middleware;
@@ -18,11 +23,6 @@ final class MiddlewareDelegator implements ProjectionStoreInterface
         $this->next = $next;
     }
 
-    /**
-     * @template T of ProjectionInterface
-     * @param  class-string<T> $class
-     * @return T
-     */
     public function find(string $id, string $class): ProjectionInterface
     {
         return $this->middleware->find($id, $class, $this->next);

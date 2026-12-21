@@ -6,6 +6,10 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * The projections stored and removed since the last commit or rollback. A projection is either stored or removed:
+ * storing it cancels its removal, and removing it cancels its storage. Adapters receive it at commit.
+ */
 final class UnitOfWork
 {
     /** @var ProjectionInterface[] */

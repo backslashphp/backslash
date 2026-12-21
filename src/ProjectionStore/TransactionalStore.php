@@ -6,6 +6,12 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * The last link of the projection store's middleware chain: keeps the unit of work, and writes it with the adapter at
+ * commit.
+ *
+ * @internal
+ */
 final class TransactionalStore implements ProjectionStoreInterface
 {
     private AdapterInterface $adapter;
@@ -23,11 +29,6 @@ final class TransactionalStore implements ProjectionStoreInterface
         return $this->adapter;
     }
 
-    /**
-     * @template T of ProjectionInterface
-     * @param  class-string<T> $class
-     * @return T
-     */
     public function find(string $id, string $class): ProjectionInterface
     {
         if ($this->unit->hasStored($id, $class)) {

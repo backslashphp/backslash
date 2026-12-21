@@ -6,6 +6,10 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * Finds, stores and removes projections with its adapter, through a chain of middlewares. The last middleware added
+ * runs first.
+ */
 final class ProjectionStore implements ProjectionStoreInterface
 {
     private TransactionalStore $store;
@@ -21,34 +25,42 @@ final class ProjectionStore implements ProjectionStoreInterface
         $this->chainMiddlewares();
     }
 
+    /**
+     * The adapter is reachable for what the projection store does not offer, such as setting up its storage.
+     */
     public function getAdapter(): AdapterInterface
     {
         return $this->store->getAdapter();
     }
 
+    /**
+     * Adds a middleware around the others: it runs first.
+     */
     public function addMiddleware(MiddlewareInterface $middleware): void
     {
         $this->middlewares[] = $middleware;
         $this->chainMiddlewares();
     }
 
+    /**
+     * Adds a middleware inside the others, closest to the unit of work: it runs last.
+     */
     public function addInnerMiddleware(MiddlewareInterface $middleware): void
     {
         array_unshift($this->middlewares, $middleware);
         $this->chainMiddlewares();
     }
 
-    /** @return MiddlewareInterface[] */
+    /**
+     * Returns the middlewares, from the innermost to the outermost.
+     *
+     * @return MiddlewareInterface[]
+     */
     public function getMiddlewares(): array
     {
         return $this->middlewares;
     }
 
-    /**
-     * @template T of ProjectionInterface
-     * @param  class-string<T> $class
-     * @return T
-     */
     public function find(string $id, string $class): ProjectionInterface
     {
         return $this->chain->find($id, $class);

@@ -6,6 +6,9 @@ namespace Backslash\ProjectionStore;
 
 use Exception;
 
+/**
+ * No projection of the class has the identifier: it was never stored, was removed, or was not committed.
+ */
 final class ProjectionNotFoundException extends Exception
 {
     public static function forProjection(string $id, string $class): self

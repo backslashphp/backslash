@@ -6,6 +6,10 @@ namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
 
+/**
+ * Keeps projections in memory, as objects. Meant for tests and demos: no schema to create, and nothing survives the
+ * process.
+ */
 final class InMemoryProjectionStoreAdapter implements AdapterInterface
 {
     private array $projections = [];
