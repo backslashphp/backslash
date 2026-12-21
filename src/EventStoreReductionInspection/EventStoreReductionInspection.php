@@ -18,6 +18,9 @@ final class EventStoreReductionInspection
         $this->eventStore = $eventStore;
     }
 
+    /**
+     * Resets the reducer, passes it every committed event of its selection, then returns its result.
+     */
     public function inspect(ReductionInspectorInterface $reducer): mixed
     {
         $reducer->reset();
