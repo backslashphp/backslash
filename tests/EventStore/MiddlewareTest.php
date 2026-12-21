@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Backslash\EventStore;
 
 use Backslash\EventBus\EventBus;
+use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\Shared\Output;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,6 +43,14 @@ class MiddlewareTest extends TestCase
         $this->eventStore->storeChanges($model);
 
         $this->assertEquals($this->expectedOrder('storeChanges'), $this->output->read());
+    }
+
+    #[Test]
+    public function fetch_goes_through_the_middlewares_in_lifo_order(): void
+    {
+        $this->eventStore->fetch(new AllEvents());
+
+        $this->assertEquals($this->expectedOrder('fetch'), $this->output->read());
     }
 
     /** @return list<string> */

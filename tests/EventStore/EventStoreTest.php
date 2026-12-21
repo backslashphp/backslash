@@ -9,6 +9,7 @@ use Backslash\Event\Metadata;
 use Backslash\Event\NewEvent;
 use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvents;
+use Backslash\Event\SequencedEvent;
 use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\Identifier;
@@ -282,6 +283,30 @@ class EventStoreTest extends TestCase
 
         $this->expectException(UnexpectedAppendResultException::class);
         $eventStore->storeChanges($model);
+    }
+
+    #[Test]
+    public function fetch_reads_every_event_in_order_by_default(): void
+    {
+        $this->given(new StudentRegisteredEvent('1', 'John'));
+        $this->given(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        $events = $this->eventStore->fetch(new AllEvents());
+
+        $this->assertEquals([1, 2], array_map(fn (SequencedEvent $event): int => $event->position->value, $events->events));
+    }
+
+    #[Test]
+    public function fetch_passes_the_read_options_to_the_adapter(): void
+    {
+        $this->given(new StudentRegisteredEvent('1', 'John'));
+        $this->given(new StudentNameChangedEvent('1', 'John', 'James'));
+        $this->given(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        $events = $this->eventStore->fetch(new Query(Identifier::is('studentId', '1')), ReadOptions::backwards(limit: 1));
+
+        $this->assertEquals(new StudentNameChangedEvent('1', 'John', 'James'), $events->first()->event);
+        $this->assertCount(1, $events);
     }
 
     private function given(EventInterface $event, Metadata $metadata = new Metadata()): void

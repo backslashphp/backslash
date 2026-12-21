@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -35,5 +36,10 @@ final class MiddlewareDelegator implements EventStoreInterface
     public function storeChanges(ModelInterface $model): void
     {
         $this->middleware->storeChanges($model, $this->next);
+    }
+
+    public function fetch(NoEvents|AllEvents|Query $selection, ?ReadOptions $options = null): SequencedEvents
+    {
+        return $this->middleware->fetch($selection, $options, $this->next);
     }
 }

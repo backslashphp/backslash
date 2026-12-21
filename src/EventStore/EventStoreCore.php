@@ -7,6 +7,7 @@ namespace Backslash\EventStore;
 use Backslash\Event\PendingEvent;
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
@@ -106,5 +107,10 @@ final class EventStoreCore implements EventStoreInterface
             fn (PendingEvent $event): RecordedEvent => RecordedEvent::create($event->event, $event->metadata, $event->time),
             $pendingEvents->events,
         )));
+    }
+
+    public function fetch(NoEvents|AllEvents|Query $selection, ?ReadOptions $options = null): SequencedEvents
+    {
+        return $this->adapter->fetch($selection, $options ?? ReadOptions::forward());
     }
 }

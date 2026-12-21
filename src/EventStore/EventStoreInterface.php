@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -37,4 +38,10 @@ interface EventStoreInterface
      * @throws ConcurrencyException     If an event of the selection was appended since the model was loaded.
      */
     public function storeChanges(ModelInterface $model): void;
+
+    /**
+     * Reads committed events, each with its position, at once. Without options, the whole selection is read in
+     * order: pass a limit to read a large volume by pages.
+     */
+    public function fetch(NoEvents|AllEvents|Query $selection, ?ReadOptions $options = null): SequencedEvents;
 }

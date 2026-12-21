@@ -6,6 +6,7 @@ namespace Backslash\EventStore;
 
 use Backslash\Clock\SystemClock;
 use Backslash\EventBus\EventBusInterface;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -78,6 +79,11 @@ final class EventStore implements EventStoreInterface
     public function storeChanges(ModelInterface $model): void
     {
         $this->chain->storeChanges($model);
+    }
+
+    public function fetch(NoEvents|AllEvents|Query $selection, ?ReadOptions $options = null): SequencedEvents
+    {
+        return $this->chain->fetch($selection, $options);
     }
 
     private function chainMiddlewares(): void

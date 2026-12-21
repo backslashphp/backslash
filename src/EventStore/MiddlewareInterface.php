@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -27,4 +28,10 @@ interface MiddlewareInterface
     ): ModelInterface;
 
     public function storeChanges(ModelInterface $model, EventStoreInterface $next): void;
+
+    public function fetch(
+        NoEvents|AllEvents|Query $selection,
+        ?ReadOptions $options,
+        EventStoreInterface $next,
+    ): SequencedEvents;
 }

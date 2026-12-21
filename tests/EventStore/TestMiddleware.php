@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -39,5 +40,16 @@ class TestMiddleware implements MiddlewareInterface
         $this->output->write('before storeChanges ' . $this->name);
         $next->storeChanges($model);
         $this->output->write('after storeChanges ' . $this->name);
+    }
+
+    public function fetch(
+        NoEvents|AllEvents|Query $selection,
+        ?ReadOptions $options,
+        EventStoreInterface $next,
+    ): SequencedEvents {
+        $this->output->write('before fetch ' . $this->name);
+        $events = $next->fetch($selection, $options);
+        $this->output->write('after fetch ' . $this->name);
+        return $events;
     }
 }
