@@ -4,38 +4,31 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\Model\ModelInterface;
 
+/**
+ * @internal Wires a middleware to the next link of the chain.
+ */
 final class MiddlewareDelegator implements EventStoreInterface
 {
     private MiddlewareInterface $middleware;
 
-    private ?EventStoreInterface $next;
+    private EventStoreInterface $next;
 
-    public function __construct(MiddlewareInterface $middleware, ?EventStoreInterface $next = null)
+    public function __construct(MiddlewareInterface $middleware, EventStoreInterface $next)
     {
         $this->middleware = $middleware;
         $this->next = $next;
     }
 
-    public function fetch(?Query $query, int $fromSequence = 0): StoredRecordedEventStream
-    {
-        return $this->middleware->fetch($query, $fromSequence, $this->next);
-    }
-
-    public function append(RecordedEventStream $stream, ?Query $concurrencyCheck, ?int $expectedSequence): void
-    {
-        $this->middleware->append($stream, $concurrencyCheck, $expectedSequence, $this->next);
-    }
-
-    public function inspect(InspectorInterface $inspector): void
-    {
-        $this->middleware->inspect($inspector, $this->next);
-    }
-
-    public function purge(): void
-    {
-        $this->middleware->purge($this->next);
+    public function loadModel(
+        string $modelClass,
+        NoEvents|AllEvents|Query $selection,
+        ?int $onlyLatest = null,
+    ): ModelInterface {
+        return $this->middleware->loadModel($modelClass, $selection, $onlyLatest, $this->next);
     }
 }

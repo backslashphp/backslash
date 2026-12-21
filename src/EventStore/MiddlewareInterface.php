@@ -4,16 +4,25 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\Model\ModelInterface;
 
+/**
+ * A middleware receives every method of the event store, and passes the call to $next for the ones it does not need.
+ */
 interface MiddlewareInterface
 {
-    public function fetch(?Query $query, int $fromSequence, EventStoreInterface $next): StoredRecordedEventStream;
-
-    public function append(RecordedEventStream $stream, ?Query $concurrencyCheck, ?int $expectedSequence, EventStoreInterface $next): void;
-
-    public function inspect(InspectorInterface $inspector, EventStoreInterface $next): void;
-
-    public function purge(EventStoreInterface $next): void;
+    /**
+     * @template T of ModelInterface
+     * @param  class-string<T> $modelClass
+     * @return T
+     */
+    public function loadModel(
+        string $modelClass,
+        NoEvents|AllEvents|Query $selection,
+        ?int $onlyLatest,
+        EventStoreInterface $next,
+    ): ModelInterface;
 }

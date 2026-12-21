@@ -4,25 +4,46 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Clock\SystemClock;
+use Backslash\EventBus\EventBusInterface;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\MetadataProvider\EmptyMetadataProvider;
+use Backslash\MetadataProvider\MetadataProviderInterface;
+use Backslash\Model\ModelInterface;
+use Psr\Clock\ClockInterface;
 
+/**
+ * Loads models and stores their changes, and reads committed events for consumers. Every call goes through the
+ * middleware chain; the adapter is the only extension point of the storage.
+ */
 final class EventStore implements EventStoreInterface
 {
     private AdapterInterface $adapter;
+
+    private EventStoreCore $core;
 
     /** @var MiddlewareInterface[] */
     private array $middlewares;
 
     private EventStoreInterface $chain;
 
-    public function __construct(AdapterInterface $adapter)
-    {
+    public function __construct(
+        AdapterInterface $adapter,
+        EventBusInterface $eventBus,
+        ClockInterface $clock = new SystemClock(),
+        MetadataProviderInterface $metadataProvider = new EmptyMetadataProvider(),
+    ) {
         $this->adapter = $adapter;
+        $this->core = new EventStoreCore($adapter, $eventBus, $clock, $metadataProvider);
         $this->middlewares = [];
         $this->chainMiddlewares();
     }
 
+    /**
+     * The adapter is reachable for what the facade does not offer, such as purge().
+     */
     public function getAdapter(): AdapterInterface
     {
         return $this->adapter;
@@ -46,25 +67,12 @@ final class EventStore implements EventStoreInterface
         return $this->middlewares;
     }
 
-    public function fetch(?Query $query, int $fromSequence = 0): StoredRecordedEventStream
-    {
-        return $this->chain->fetch($query, $fromSequence);
-    }
-
-    /** @throws ConcurrencyException */
-    public function append(RecordedEventStream $stream, ?Query $concurrencyCheck, ?int $expectedSequence): void
-    {
-        $this->chain->append($stream, $concurrencyCheck, $expectedSequence);
-    }
-
-    public function inspect(InspectorInterface $inspector): void
-    {
-        $this->chain->inspect($inspector);
-    }
-
-    public function purge(): void
-    {
-        $this->chain->purge();
+    public function loadModel(
+        string $modelClass,
+        NoEvents|AllEvents|Query $selection,
+        ?int $onlyLatest = null,
+    ): ModelInterface {
+        return $this->chain->loadModel($modelClass, $selection, $onlyLatest);
     }
 
     private function chainMiddlewares(): void
@@ -75,7 +83,7 @@ final class EventStore implements EventStoreInterface
                 $item,
                 $carry,
             ),
-            $this->adapter,
+            $this->core,
         );
     }
 }

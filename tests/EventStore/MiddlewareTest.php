@@ -4,109 +4,45 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\Metadata;
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
-use Backslash\Shared\Event\StudentNameChangedEvent;
-use Backslash\Shared\Event\StudentRegisteredEvent;
-use Backslash\Shared\EventStore\TestAdapter;
+use Backslash\EventBus\EventBus;
+use Backslash\EventStore\Query\NoEvents;
+use Backslash\Shared\Output;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use DateTimeImmutable;
 
 class MiddlewareTest extends TestCase
 {
-    #[Test]
-    public function it_executes_middlewares_in_lifo_order(): void
+    private Output $output;
+
+    private EventStore $eventStore;
+
+    protected function setUp(): void
     {
-        $store = new EventStore(new TestAdapter());
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
-        );
-        $store->append($stream, null, null);
-
-        $output = [];
-        $store->addMiddleware(new TestMiddleware('mw1', $output));
-        $store->addMiddleware(new TestMiddleware('mw2', $output));
-        $store->addMiddleware(new TestMiddleware('mw3', $output));
-
-        $store->fetch(null);
-        $this->assertEquals(
-            $output,
-            [
-                'before fetch mw3',
-                'before fetch mw2',
-                'before fetch mw1',
-                'after fetch mw1',
-                'after fetch mw2',
-                'after fetch mw3',
-            ],
-        );
-        $output = [];
-
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
-        );
-        $store->append($stream, null, null);
-        $this->assertEquals(
-            $output,
-            [
-                'before append mw3',
-                'before append mw2',
-                'before append mw1',
-                'after append mw1',
-                'after append mw2',
-                'after append mw3',
-            ],
-        );
-        $output = [];
-
-        $store->inspect(new TestInspector());
-        $this->assertEquals(
-            $output,
-            [
-                'before inspect mw3',
-                'before inspect mw2',
-                'before inspect mw1',
-                'after inspect mw1',
-                'after inspect mw2',
-                'after inspect mw3',
-            ],
-        );
-        $output = [];
-
-        $store->purge();
-        $this->assertEquals(
-            $output,
-            [
-                'before purge mw3',
-                'before purge mw2',
-                'before purge mw1',
-                'after purge mw1',
-                'after purge mw2',
-                'after purge mw3',
-            ],
-        );
+        $this->output = new Output();
+        $this->eventStore = new EventStore(new InMemoryEventStoreAdapter(), new EventBus());
+        $this->eventStore->addMiddleware(new TestMiddleware('mw1', $this->output));
+        $this->eventStore->addMiddleware(new TestMiddleware('mw2', $this->output));
+        $this->eventStore->addInnerMiddleware(new TestMiddleware('inner', $this->output));
     }
 
     #[Test]
-    public function it_adds_inner_middleware_closest_to_core(): void
+    public function load_model_goes_through_the_middlewares_in_lifo_order(): void
     {
-        $store = new EventStore(new TestAdapter());
+        $this->eventStore->loadModel(ReplayRecordingModel::class, new NoEvents());
 
-        $output = [];
-        $store->addMiddleware(new TestMiddleware('outer', $output));
-        $store->addInnerMiddleware(new TestMiddleware('inner', $output));
+        $this->assertEquals($this->expectedOrder('loadModel'), $this->output->read());
+    }
 
-        $store->fetch(null);
-        $this->assertEquals(
-            [
-                'before fetch outer',
-                'before fetch inner',
-                'after fetch inner',
-                'after fetch outer',
-            ],
-            $output,
-        );
+    /** @return list<string> */
+    private function expectedOrder(string $method): array
+    {
+        return [
+            'before ' . $method . ' mw2',
+            'before ' . $method . ' mw1',
+            'before ' . $method . ' inner',
+            'after ' . $method . ' inner',
+            'after ' . $method . ' mw1',
+            'after ' . $method . ' mw2',
+        ];
     }
 }
