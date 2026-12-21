@@ -6,6 +6,9 @@ namespace Backslash\EventNameMapper;
 
 use RuntimeException;
 
+/**
+ * An event class has no stored name, or a stored name has no class, in the mapping.
+ */
 final class EventNameMappingException extends RuntimeException
 {
     public static function forUnmappedClass(string $eventClass): self

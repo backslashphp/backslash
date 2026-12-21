@@ -43,7 +43,6 @@ final class StaticMappingAdapter implements AdapterInterface
         }
     }
 
-    /** @throws EventNameMappingException */
     public function toClass(string $eventName): string
     {
         if (!array_key_exists($eventName, $this->classesByName)) {
@@ -52,7 +51,6 @@ final class StaticMappingAdapter implements AdapterInterface
         return $this->classesByName[$eventName];
     }
 
-    /** @throws EventNameMappingException */
     public function toName(string $eventClass): string
     {
         if (!array_key_exists($eventClass, $this->namesByClass)) {

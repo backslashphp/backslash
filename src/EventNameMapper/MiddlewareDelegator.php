@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Backslash\EventNameMapper;
 
+/**
+ * A link of the mapper's middleware chain: passes each call to its middleware, with the next link.
+ *
+ * @internal
+ */
 final class MiddlewareDelegator implements EventNameMapperInterface
 {
     private MiddlewareInterface $middleware;
