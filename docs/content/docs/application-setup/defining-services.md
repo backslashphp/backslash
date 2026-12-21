@@ -22,12 +22,11 @@ The core interfaces include:
 
 - `DispatcherInterface` for command dispatching
 - `EventBusInterface` for event publishing and subscription
-- `EventStoreInterface` for event persistence and retrieval
+- `EventStoreInterface` for loading models, storing their changes and reading committed events
 - `ProjectionStoreInterface` for projection storage and querying
-- `RepositoryInterface` for model loading and persistence
+- `EventNameMapperInterface` for the names events are stored under
+- `MetadataProviderInterface` for the metadata of new events
 - `SerializerInterface` for object serialization
-- `StreamEnricherInterface` for metadata enrichment
-- `PdoInterface` for PDO connections
 
 Services depend on interfaces rather than concrete implementations, making code more flexible and testable:
 
@@ -35,7 +34,7 @@ Services depend on interfaces rather than concrete implementations, making code 
 class CourseCommandHandler
 {
     public function __construct(
-        private RepositoryInterface $repository,  // Depends on interface
+        private EventStoreInterface $eventStore,  // Depends on interface
     ) {
     }
 }
@@ -51,107 +50,120 @@ below use closure-based definitions compatible with most PSR-11 containers:
 
 ```php
 // Simple service with no dependencies
-StreamEnricherInterface::class => fn () => new StreamEnricher(),
+MetadataProviderInterface::class => fn () => new EmptyMetadataProvider(),
 
 // Service with container-resolved dependencies
-RepositoryInterface::class => fn (ContainerInterface $c) => new Repository(
-    $c->get(EventStoreInterface::class),
+EventStoreInterface::class => fn (ContainerInterface $c) => new EventStore(
+    $c->get(SqliteEventStoreAdapter::class),
     $c->get(EventBusInterface::class),
 ),
 
 // Service with configuration
-PdoInterface::class => function () {
-    $dsn = getenv('DB_DSN') ?: 'sqlite:data/demo.sqlite';
-    return new PdoProxy(fn () => new PDO($dsn));
-},
+Sqlite::class => fn () => new Sqlite(getenv('DB_DSN') ?: 'sqlite:data/demo.sqlite'),
 ```
 
 Adapt these patterns to your container's preferred configuration format. All Backslash components should be registered
 as singleton services; instances should be shared and reused throughout your application.
 
-## Configuring the PDO connection
+## Configuring the SQLite connection
 
 Define the database connection as a service:
 
 ```php
-use Backslash\Pdo\PdoInterface;
-use Backslash\Pdo\PdoProxy;
+use Pdo\Sqlite;
 
-PdoInterface::class => function () {
+Sqlite::class => function () {
     $dsn = getenv('DB_DSN') ?: 'sqlite:data/demo.sqlite';
-    $username = getenv('DB_USERNAME') ?: null;
-    $password = getenv('DB_PASSWORD') ?: null;
-    
-    return new PdoProxy(fn () => new PDO($dsn, $username, $password));
+    $pdo = new Sqlite($dsn);
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+
+    return $pdo;
 },
 ```
 
-The `PdoProxy` defers the actual PDO connection until the first database operation.
-
-Use environment variables for database configuration to keep credentials out of code and support different environments.
+The event store and the projection store share this connection, so that events and projections are written in the
+same transaction. Use environment variables for database configuration to support different environments.
 
 ## Configuring the EventStore
 
 Define the EventStore with its adapter and middleware:
 
 ```php
-use Backslash\EventNameResolver\EventNameResolver;
-use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
+use Backslash\EventNameMapper\EventNameMapper;
+use Backslash\EventNameMapper\FqcnMappingAdapter;
 use Backslash\EventStore\EventStore;
 use Backslash\EventStore\EventStoreInterface;
-use Backslash\PdoEventStore\PdoEventStoreAdapter;
 use Backslash\Serializer\Serializer;
-use Backslash\PdoEventStore\JsonEventSerializer;
-use Backslash\PdoEventStore\JsonMetadataSerializer;
-use Backslash\StreamEnricher\StreamEnricherEventStoreMiddleware;
-use Ramsey\Uuid\Uuid;
+use Backslash\SqliteEventStore\JsonEventSerializer;
+use Backslash\SqliteEventStore\JsonMetadataSerializer;
+use Backslash\SqliteEventStore\SqliteEventStoreAdapter;
+use Backslash\SqliteTransactionEventStoreMiddleware\SqliteTransactionEventStoreMiddleware;
 
-PdoEventStoreAdapter::class => function (ContainerInterface $c) {
-    $eventNameResolver = new EventNameResolver(new MatchingClassEventNameResolverAdapter());
-    return new PdoEventStoreAdapter(
-        $c->get(PdoInterface::class),
-        $eventNameResolver,
-        new Serializer(new JsonEventSerializer($eventNameResolver)),
+SqliteEventStoreAdapter::class => function (ContainerInterface $c) {
+    $eventNameMapper = new EventNameMapper(new FqcnMappingAdapter());
+    return new SqliteEventStoreAdapter(
+        $c->get(Sqlite::class),
+        $eventNameMapper,
+        new Serializer(new JsonEventSerializer($eventNameMapper)),
         new Serializer(new JsonMetadataSerializer()),
-        fn () => Uuid::uuid4()->toString(),
     );
 },
 
 EventStoreInterface::class => function (ContainerInterface $c) {
-    $store = new EventStore($c->get(PdoEventStoreAdapter::class));
-
-    $store->addMiddleware(
-        new StreamEnricherEventStoreMiddleware(
-            $c->get(StreamEnricherInterface::class)
-        )
+    $store = new EventStore(
+        $c->get(SqliteEventStoreAdapter::class),
+        $c->get(EventBusInterface::class),
+        metadataProvider: $c->get(MetadataProviderInterface::class),
     );
-    
+
+    $store->addMiddleware(new SqliteTransactionEventStoreMiddleware($c->get(Sqlite::class)));
+
     return $store;
 },
 ```
 
-Registering `PdoEventStoreAdapter::class` as its own service (rather than inlining it in the
-`EventStoreInterface` factory) lets test bootstraps resolve it directly to call
-`setupDatabase()`, see [Setting Up Tests](../testing/setting-up-tests.md).
-
-The EventStore requires an adapter (`PdoEventStoreAdapter`), serializers for events and metadata, and a function to
-generate event IDs. Identifiers are never persisted or reread — they're always recomputed from the event payload via
+The `SqliteEventStoreAdapter` requires the SQLite connection, an event name mapper, and serializers for events and
+metadata. Identifiers are never read back: they are always recomputed from the event payload via
 `Event::getIdentifiers()`, so there's no identifiers serializer to configure.
 
-Add the `StreamEnricherEventStoreMiddleware` to inject metadata into events as they're persisted.
+Registering `SqliteEventStoreAdapter::class` as its own service (rather than inlining it in the `EventStoreInterface`
+factory) lets installation scripts and test bootstraps resolve it directly to call `setupDatabase()`, which creates
+the event store tables (see [Setting Up Tests](/docs/testing/setting-up-tests/)).
+
+The `EventStore` receives:
+
+- **The adapter**, which stores the events
+- **The `EventBus`**, on which the new events are published after they are appended
+- **A clock** (optional), any PSR-20 `ClockInterface`, which gives the time of each stored decision; `SystemClock` by
+  default
+- **A metadata provider** (optional), which gives each new event its metadata; `EmptyMetadataProvider` by default (see
+  [Providing Metadata](/docs/customization/providing-metadata/))
+
+Add the `SqliteTransactionEventStoreMiddleware`. Publishing happens right after appending, in the same
+`storeChanges()` call. The middleware wraps `storeChanges()` in a SQLite transaction started with `BEGIN IMMEDIATE`:
+if an event handler throws, the newly appended events are rolled back too, and concurrent writers wait for the
+transaction instead of failing midway.
+
+For tests and demos, the `InMemoryEventStoreAdapter` stores events in memory, without any configuration:
+
+```php
+use Backslash\EventStore\InMemoryEventStoreAdapter;
+
+$store = new EventStore(new InMemoryEventStoreAdapter(), $eventBus);
+```
 
 ### Choosing stored event names
 
-`MatchingClassEventNameResolverAdapter` stores each event under its fully qualified class name. It needs no
-configuration, which suits development, but renaming or moving an event class makes its stored events unreadable.
+`FqcnMappingAdapter` stores each event under its fully qualified class name. It needs no configuration, which suits
+development and demos, but renaming or moving an event class makes its stored events unreadable.
 
 In production, use `StaticMappingAdapter` and keep the mapping in your application:
 
 ```php
-use Backslash\EventNameResolver\EventNameResolver;
-use Backslash\EventNameResolver\StaticMappingAdapter;
+use Backslash\EventNameMapper\EventNameMapper;
+use Backslash\EventNameMapper\StaticMappingAdapter;
 
-$eventNameResolver = new EventNameResolver(new StaticMappingAdapter([
+$eventNameMapper = new EventNameMapper(new StaticMappingAdapter([
     StudentRegistered::class => 'student-registered',
     StudentNameChanged::class => 'student-name-changed',
 ]));
@@ -169,117 +181,67 @@ store.
 Define the ProjectionStore with its adapter and middleware:
 
 ```php
+use Backslash\CacheProjectionStoreMiddleware\CacheProjectionStoreMiddleware;
 use Backslash\ProjectionStore\ProjectionStore;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
-use Backslash\PdoProjectionStore\PdoProjectionStoreAdapter;
 use Backslash\Serializer\SerializeFunctionSerializer;
-use Backslash\CacheProjectionStoreMiddleware\CacheProjectionStoreMiddleware;
+use Backslash\Serializer\Serializer;
+use Backslash\SqliteProjectionStore\SqliteProjectionStoreAdapter;
+
+SqliteProjectionStoreAdapter::class => fn (ContainerInterface $c) => new SqliteProjectionStoreAdapter(
+    $c->get(Sqlite::class),
+    new Serializer(new SerializeFunctionSerializer()),
+),
 
 ProjectionStoreInterface::class => function (ContainerInterface $c) {
-    $store = new ProjectionStore(
-        new PdoProjectionStoreAdapter(
-            $c->get(PdoInterface::class),
-            new Serializer(new SerializeFunctionSerializer()),
-        ),
-    );
-    
+    $store = new ProjectionStore($c->get(SqliteProjectionStoreAdapter::class));
+
     $store->addMiddleware(new CacheProjectionStoreMiddleware());
-    
+
     return $store;
 },
 ```
 
-The ProjectionStore requires an adapter (`PdoProjectionStoreAdapter`) and a serializer.
+The `SqliteProjectionStoreAdapter` requires the SQLite connection and a serializer. Its `setupDatabase()` method
+creates the projection table.
 
 Add the `CacheProjectionStoreMiddleware` to cache projections in memory and reduce database queries.
 
-For testing purposes, you can easily swap the adapter for an in-memory implementation:
+For testing purposes, you can easily swap the adapters for in-memory implementations:
 
 ```php
-use Backslash\InMemoryProjectionStore\InMemoryProjectionStoreAdapter;
+use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
 
 ProjectionStoreInterface::class => function (ContainerInterface $c) {
-    $isTestMode = (bool) getenv('TESTING');
-    
-    $adapter = $isTestMode
+    $adapter = getenv('APP_ENV') === 'testing'
         ? new InMemoryProjectionStoreAdapter()
-        : new PdoProjectionStoreAdapter(
-            $c->get(PdoInterface::class),
-            new Serializer(new SerializeFunctionSerializer()),
-        );
-    
+        : $c->get(SqliteProjectionStoreAdapter::class);
+
     $store = new ProjectionStore($adapter);
     $store->addMiddleware(new CacheProjectionStoreMiddleware());
-    
+
     return $store;
 },
 ```
 
 This approach allows tests to run faster without database dependencies while using the same service definition.
 
-## Configuring the Repository
-
-Define the Repository with its dependencies:
-
-```php
-use Backslash\Repository\Repository;
-use Backslash\Repository\RepositoryInterface;
-use Backslash\Repository\AppendThenPublishAdapter;
-use Backslash\PdoTransactionRepositoryMiddleware\PdoTransactionRepositoryMiddleware;
-
-RepositoryInterface::class => function (ContainerInterface $c) {
-    $repository = new Repository(
-        new AppendThenPublishAdapter(
-            $c->get(EventStoreInterface::class),
-            $c->get(EventBusInterface::class),
-        )
-    );
-
-    $repository->addMiddleware(
-        new PdoTransactionRepositoryMiddleware(
-            $c->get(PdoInterface::class)
-        )
-    );
-
-    return $repository;
-},
-```
-
-The Repository requires the EventStore for loading and persisting events, and the EventBus for publishing events after
-persistence.
-
-Add `PdoTransactionRepositoryMiddleware` when your `EventStoreInterface` is backed by `PdoEventStoreAdapter`. Publishing
-happens right after appending, in the same `storeChanges()` call. Wrapping `storeChanges()` in a PDO transaction
-ensures that if an event handler throws, the newly appended events are rolled back too, instead of being committed
-despite the failed handler.
-
 ## Configuring the EventBus
 
-Define the EventBus with its middleware:
+Define the EventBus:
 
 ```php
 use Backslash\EventBus\EventBus;
 use Backslash\EventBus\EventBusInterface;
-use Backslash\StreamEnricher\StreamEnricherEventBusMiddleware;
 
-EventBusInterface::class => function (ContainerInterface $c) {
-    $bus = new EventBus();
-    
-    $bus->addMiddleware(
-        new StreamEnricherEventBusMiddleware(
-            $c->get(StreamEnricherInterface::class)
-        )
-    );
-    
-    return $bus;
-},
+EventBusInterface::class => fn () => new EventBus(),
 ```
 
-Add the `StreamEnricherEventBusMiddleware` to inject metadata into events as they're published, ensuring consistency
-with persisted events.
+Add EventBus middleware for cross-cutting concerns like logging; see
+[Extending with Middleware](/docs/customization/extending-with-middleware/).
 
 Event handler registration (subscribing event handlers to events) does not happen here; it occurs during the boot
-process explained in [section 17](#17-registering-handlers).
+process explained in [Registering Handlers](/docs/application-setup/registering-handlers/).
 
 ## Configuring the Dispatcher
 
@@ -293,26 +255,26 @@ DispatcherInterface::class => fn () => new Dispatcher(),
 ```
 
 Add Dispatcher middleware for cross-cutting concerns like logging or validation; see
-[Extending with Middleware](../customization/extending-with-middleware.md).
+[Extending with Middleware](/docs/customization/extending-with-middleware/).
 
 Command handler registration does not happen here; it occurs during the boot process explained
-in [section 17](#17-registering-handlers).
+in [Registering Handlers](/docs/application-setup/registering-handlers/).
 
-## Configuring the StreamEnricher
+## Configuring the metadata provider
 
-Define the StreamEnricher implementation:
+Define the metadata provider given to the `EventStore`:
 
 ```php
-use Backslash\StreamEnricher\StreamEnricherInterface;
+use Backslash\MetadataProvider\MetadataProviderInterface;
 
-StreamEnricherInterface::class => fn () => new AppStreamEnricher(),
+MetadataProviderInterface::class => fn () => new CorrelationIdMetadataProvider(new EmptyMetadataProvider()),
 ```
 
-If your enricher requires dependencies like authentication services or tenant management, inject them through the
+If your provider requires dependencies like authentication services or tenant management, inject them through the
 constructor:
 
 ```php
-StreamEnricherInterface::class => fn (ContainerInterface $c) => new AppStreamEnricher(
+MetadataProviderInterface::class => fn (ContainerInterface $c) => new AppMetadataProvider(
     $c->get(AuthenticationService::class),
     $c->get(TenantContext::class),
 ),
@@ -324,28 +286,28 @@ Define each command handler, event handler, and projector as services:
 
 ```php
 // Command Handlers
-CourseCommandHandler::class => fn (ContainerInterface $c) => 
+CourseCommandHandler::class => fn (ContainerInterface $c) =>
     new CourseCommandHandler(
-        $c->get(RepositoryInterface::class),
+        $c->get(EventStoreInterface::class),
     ),
 
-StudentCommandHandler::class => fn (ContainerInterface $c) => 
+StudentCommandHandler::class => fn (ContainerInterface $c) =>
     new StudentCommandHandler(
-        $c->get(RepositoryInterface::class),
+        $c->get(EventStoreInterface::class),
     ),
 
-SubscriptionCommandHandler::class => fn (ContainerInterface $c) => 
+SubscriptionCommandHandler::class => fn (ContainerInterface $c) =>
     new SubscriptionCommandHandler(
-        $c->get(RepositoryInterface::class),
+        $c->get(EventStoreInterface::class),
     ),
 
 // Projectors
-CourseListProjector::class => fn (ContainerInterface $c) => 
+CourseListProjector::class => fn (ContainerInterface $c) =>
     new CourseListProjector(
         $c->get(ProjectionStoreInterface::class),
     ),
 
-StudentListProjector::class => fn (ContainerInterface $c) => 
+StudentListProjector::class => fn (ContainerInterface $c) =>
     new StudentListProjector(
         $c->get(ProjectionStoreInterface::class),
     ),

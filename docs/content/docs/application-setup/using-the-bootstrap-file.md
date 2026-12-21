@@ -194,7 +194,7 @@ The bootstrap provides all services needed to handle HTTP requests.
 
 ## Using in tests
 
-Include the bootstrap in your test base class:
+Include the bootstrap in the base class of your use case tests:
 
 ```php
 <?php
@@ -205,30 +205,28 @@ use Backslash\CommandDispatcher\DispatcherInterface;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
-use Backslash\Scenario\Scenario;
-use Backslash\Scenario\AssertionsTrait;
+use Backslash\Testing\UseCase\UseCaseTestHelpersTrait;
 use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 use Psr\Container\ContainerInterface;
 
-abstract class TestCase extends PHPUnitTestCase
+abstract class UseCaseTestCase extends PHPUnitTestCase
 {
-    use AssertionsTrait;
+    use UseCaseTestHelpersTrait;
 
-    protected Scenario $scenario;
-    private ContainerInterface $container;
+    protected ContainerInterface $container;
 
-    public function setUp(): void
+    protected function setUp(): void
     {
         parent::setUp();
 
         /** @var ContainerInterface $container */
         $this->container = require __DIR__ . '/../bootstrap.php';
 
-        $this->scenario = new Scenario(
+        $this->setUpUseCases(
             $this->container->get(EventBusInterface::class),
             $this->container->get(DispatcherInterface::class),
-            $this->container->get(ProjectionStoreInterface::class),
             $this->container->get(EventStoreInterface::class),
+            $this->container->get(ProjectionStoreInterface::class),
         );
     }
 }
@@ -253,6 +251,5 @@ to ensure consistency.
 
 **Execute boot once.** The boot process (handler registration) should happen once during application initialization, not
 on every request.
-
 
 ---
