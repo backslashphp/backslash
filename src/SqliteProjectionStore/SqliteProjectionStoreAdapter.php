@@ -12,6 +12,10 @@ use Backslash\ProjectionStore\UnitOfWork;
 use PDO;
 use Pdo\Sqlite;
 
+/**
+ * Stores projections in the SQLite table `projection_store`, one row per projection, serialized by the given
+ * serializer. Storing a projection that exists replaces it.
+ */
 final class SqliteProjectionStoreAdapter implements AdapterInterface
 {
     private const string CREATE_STATEMENT = 'CREATE TABLE IF NOT EXISTS projection_store (
@@ -31,6 +35,9 @@ final class SqliteProjectionStoreAdapter implements AdapterInterface
         $this->serializer = $serializer;
     }
 
+    /**
+     * Creates the table, if it does not exist yet.
+     */
     public function setupDatabase(): void
     {
         $this->pdo->exec(self::CREATE_STATEMENT);

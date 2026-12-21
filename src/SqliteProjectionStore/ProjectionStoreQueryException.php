@@ -7,6 +7,9 @@ namespace Backslash\SqliteProjectionStore;
 use PDOStatement;
 use RuntimeException;
 
+/**
+ * A query of the SQLite projection store failed.
+ */
 final class ProjectionStoreQueryException extends RuntimeException
 {
     public static function forStatement(string $operation, PDOStatement $statement): self
