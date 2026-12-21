@@ -164,7 +164,8 @@ final class TenantScopingEventStoreMiddleware implements MiddlewareInterface
 ```
 
 Because the selection a model is loaded with also protects its changes, the events it records must carry the tenant
-too: give them this metadata with a metadata provider (see [Providing Metadata](/docs/customization/providing-metadata/)).
+too: give them this metadata with a metadata provider (see
+[Providing Metadata](/docs/customization/providing-metadata/)).
 
 Register it with the EventStore:
 

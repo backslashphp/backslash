@@ -13,9 +13,9 @@ if an event matching the query was stored after the model was loaded.
 ## Understanding queries
 
 Queries are built with the `Query` class and describe which events to fetch based on event class, identifiers and
-metadata. This follows the [Dynamic Consistency Boundary](https://dcb.events/specification/#query) specification: a `Query` is a set of
-items combined with **OR**, and within a single item, event classes are combined with **OR** while identifiers and metadata
-are combined with **AND**.
+metadata. This follows the [Dynamic Consistency Boundary](https://dcb.events/specification/#query) specification: a
+`Query` is a set of items combined with **OR**, and within a single item, event classes are combined with **OR** while
+identifiers and metadata are combined with **AND**.
 
 Here are some basic query examples:
 

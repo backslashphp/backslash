@@ -59,7 +59,10 @@ starting point, the direction and the number of events:
 
 ```php
 // The 500 events after position 1200, in order
-$page = $eventStore->fetch(new AllEvents(), ReadOptions::forward(afterSequence: new SequencePosition(1200), limit: 500));
+$page = $eventStore->fetch(
+    new AllEvents(),
+    ReadOptions::forward(afterSequence: new SequencePosition(1200), limit: 500),
+);
 
 // The most recent event of a student
 $latest = $eventStore->fetch($query, ReadOptions::backwards(limit: 1))->first();
