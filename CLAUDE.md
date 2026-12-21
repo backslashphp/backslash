@@ -131,16 +131,14 @@ Everything that depends on PHPUnit is under `Backslash\Testing`, one sub-namespa
 - `ModelTestHelpersTrait.php` - `rebuildModel()`, `assertModelRecorded()`, `assertModelRecordedNothing()`,
   `setModelMetadataProvider()`
 
-**`Scenario/`** - BDD-style testing component
-- `Scenario.php` - Test orchestrator with in-memory event store
-- `Play.php` - Individual test scenario definition
-- `EventPublishingMode.php` - Enum for controlling event publication behavior
-- `AssertionsTrait.php` - Assertion helpers
-- `ScenarioEventBusMiddleware.php` - Traces published events and controls publishing based on mode
-- `ScenarioProjectionStoreMiddleware.php` - Traces projection updates
-- `PublishedEvents.php` - Event assertion helper
-- `UpdatedProjections.php` - Projection assertion helper
-- `Constraint/` - PHPUnit constraints for assertions
+**`Testing/UseCase/`** - Use case tests, from the command to the projections, with the application started
+- `UseCaseTestHelpersTrait.php` - `setUpUseCases()`, `runUseCases()` and the `assertPublishedEvents*()` /
+  `assertUpdatedProjections*()` assertions
+- `UseCase.php` - Description of one test: `given()`, `when()`, `then()`, `thenExpectException()`,
+  `thenExpectExceptionMessage()`; immutable, throws `UseCaseNotRunException` when destroyed without being run
+- `UseCaseEventBusMiddleware.php` / `UseCaseProjectionStoreMiddleware.php` - Trace what `when()` publishes and stores
+- `PublishedEvents.php` / `UpdatedProjections.php` - What `then()` closures receive
+- `Constraint/` - PHPUnit constraints for the assertions
 
 #### Inspection
 
@@ -535,76 +533,79 @@ try {
 }
 ```
 
-## Testing with Scenario
+## Testing
 
-Backslash provides a BDD-style testing component with Given-When-Then syntax:
+Everything that depends on PHPUnit is under `Backslash\Testing`. Keep model tests and use case tests in separate
+test cases: their setups have nothing in common.
+
+### Model decisions: `Testing\Model`
 
 ```php
-$scenario = new Scenario();
+final class StudentTest extends TestCase
+{
+    use ModelTestHelpersTrait;
 
-$scenario->play(
-    new Play()
-        // GIVEN - Setup initial state
-        ->given(
-            new StudentRegisteredEvent('123', 'Alice')
-        )
-        // WHEN - Execute action
-        ->when(
-            new EnrollInCourseCommand('123', 'MATH101')
-        )
-        // Or use a closure for direct model manipulation
-        ->when(function (RepositoryInterface $repo): void {
-            $student = $repo->loadModel(Student::class, new Query(Identifier::is('studentId', '123')));
-            $student->enrollInCourse('MATH101');
-            $repo->storeChanges($student);
-        })
-        // THEN - Assert results
-        ->then(fn(PublishedEvents $events) =>
-            $this->assertNotEmpty($events->getAllOf(StudentEnrolledInCourse::class))
-        )
-        ->then(fn(UpdatedProjections $projections) =>
-            $projections->assertUpdated('123', StudentProjection::class)
-        )
-        ->then(fn(RepositoryInterface $repo) =>
-            $this->assertCount(1, $repo->loadModel(Student::class, ...)->getCourses())
-        )
-);
+    public function testChangeName(): void
+    {
+        $student = $this->rebuildModel(
+            Student::class,
+            Student::getQuery('123'),               // the real boundary of the model
+            new StudentRegistered('123', 'Alice'),  // replayed with empty metadata
+            new NewEvent(new StudentRenamed('123', 'Alicia'), new Metadata()->with('tenantId', 'A')),
+        );
+
+        $student->changeName('Alice');
+
+        $this->assertModelRecorded($student, new StudentRenamed('123', 'Alice'));
+    }
+}
 ```
 
-**Key features:**
-- `given()` - accepts events or commands for setup
-- `when()` - accepts commands or closures with `RepositoryInterface`
-- `then()` - automatic parameter routing based on type hints
+- Given events must match the selection, and recorded events must be covered by it, as with the event store
+- An expected `NewEvent` also compares the metadata; `assertModelRecordedNothing()` checks that nothing was recorded
+- `setModelMetadataProvider()` gives the models a fake provider; it is empty by default
+- A business rule that refuses is tested with PHPUnit's `expectException()`
 
-**Event Publishing Modes:**
-
-By default, events generated in `given()` and `when()` are published to the event bus (`EventPublishingMode::ALWAYS`), ensuring backwards compatibility. This means projections are always updated during test setup and execution.
-
-For more efficient testing, you can enable automatic projection detection using `EventPublishingMode::DETECT`:
+### Use cases: `Testing\UseCase`
 
 ```php
-// Apply to all tests in a test case
-class StudentTest extends TestCase
+abstract class UseCaseTestCase extends TestCase // the application's base class for use case tests
 {
-    private Scenario $scenario;
+    use UseCaseTestHelpersTrait;
 
     protected function setUp(): void
     {
-        $this->scenario = new Scenario();
-        $this->scenario->setEventPublishingMode(EventPublishingMode::DETECT);
+        // The application's own services, with their middlewares
+        $this->setUpUseCases($eventBus, $dispatcher, $eventStore, $projectionStore); // projection store optional
     }
 }
 
-// Or apply to a specific test
-$scenario = new Scenario();
-$scenario->setEventPublishingMode(EventPublishingMode::DETECT);
-$scenario->play(new Play()->given(...)->when(...)->then(...));
+$this->runUseCases(
+    new UseCase()
+        ->given(
+            new StudentRegistered('123', 'Alice'),                                       // stored with empty metadata
+            new NewEvent(new CourseCreated('MATH101'), new Metadata()->with('tenantId', 'B')), // stored as is
+            new RegisterStudentCommand('456', 'Bob'),                                    // dispatched
+        )
+        ->when(new EnrollInCourseCommand('123', 'MATH101'))
+        ->when(function (EventStoreInterface $eventStore): void {
+            // a use case that does not go through the dispatcher
+        })
+        ->then(fn (PublishedEvents $events) => $this->assertPublishedEventsContain(StudentEnrolled::class, $events))
+        ->then(fn (UpdatedProjections $projections) => $this->assertUpdatedProjectionsCount(1, $projections))
+        ->then(fn (EventStoreInterface $eventStore) => $this->assertCount(4, $eventStore->fetch(new AllEvents()))),
+);
 ```
 
-With `EventPublishingMode::DETECT`, the scenario automatically analyzes your test to determine if projections are needed:
-- Events in `given()` are NOT published (test setup only)
-- Events in `when()` ARE published only if assertions reference projections
-- More efficient as projections are only updated when actually needed for assertions
+- `setUpUseCases()` requires the application's event store; without projection store, an in-memory one is used
+- `given()` runs in order: consecutive events are written through the event store (`loadModel()` with `NoEvents`,
+  then `storeChanges()`), without the metadata provider; commands are dispatched; a closure without parameters is
+  called in place and returns an event, a `NewEvent` or a command
+- Events are always published, `given()` included; `PublishedEvents` and `UpdatedProjections` only contain what
+  follows `given()`
+- `then()` closures are routed by the type of their first parameter
+- `runUseCases()` before `setUpUseCases()` throws `UseCasesNotSetUpException`; a `UseCase` never run throws
+  `UseCaseNotRunException` when destroyed
 
 ## Key Features
 
@@ -738,7 +739,7 @@ Create `EventStore`, `Dispatcher`, `EventBus`, `ProjectionStore` in application 
 2. **Complete audit trail** via immutable events
 3. **Scalability**: projections can be in separate databases
 4. **Flexibility**: add new projections without changing write side
-5. **Testability**: Scenario component with given-when-then syntax
+5. **Testability**: unit tests of models with `Testing\Model`, use case tests with given-when-then syntax
 6. **Debugging**: ability to replay events to reproduce bugs
 7. **Evolution**: schema changes via new projections
 8. **Performance**: optimized queries via denormalized projections

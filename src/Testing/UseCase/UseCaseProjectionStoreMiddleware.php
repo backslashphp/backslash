@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario;
+namespace Backslash\Testing\UseCase;
 
 use Backslash\Projection\ProjectionInterface;
 use Backslash\ProjectionStore\MiddlewareInterface;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
 
-final class ScenarioProjectionStoreMiddleware implements MiddlewareInterface
+/**
+ * Traces the projections stored and removed by the when() part of a use case.
+ *
+ * @internal
+ */
+final class UseCaseProjectionStoreMiddleware implements MiddlewareInterface
 {
     /** @var ProjectionInterface[] */
     private array $trace = [];

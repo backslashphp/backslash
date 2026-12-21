@@ -20,13 +20,11 @@
         "friendsofphp/php-cs-fixer": "^3",
         "phpunit/phpunit": "^13",
         "psr/container": "^2",
-        "ramsey/uuid": "^4",
         "squizlabs/php_codesniffer": "^3",
         "vimeo/psalm": "^6"
     },
     "suggest": {
-        "phpunit/phpunit": "PHPUnit is required by Scenario component",
-        "ramsey/uuid": "Required by Scenario component when no event store is provided"
+        "phpunit/phpunit": "Required by the Backslash\\Testing components"
     },
     "autoload": {
         "psr-4": {

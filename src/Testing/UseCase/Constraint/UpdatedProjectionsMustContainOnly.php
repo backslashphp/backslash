@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario\Constraint;
+namespace Backslash\Testing\UseCase\Constraint;
 
-use Backslash\Scenario\UpdatedProjections;
+use Backslash\Testing\UseCase\UpdatedProjections;
 use PHPUnit\Framework\Constraint\Constraint;
-use ReflectionClass;
 
 final class UpdatedProjectionsMustContainOnly extends Constraint
 {
@@ -14,19 +13,16 @@ final class UpdatedProjectionsMustContainOnly extends Constraint
 
     public function __construct(string $projectionFqcn)
     {
-        if ((new ReflectionClass(Constraint::class))->hasMethod('__construct')) {
-            parent::__construct();
-        }
         $this->projectionFqcn = $projectionFqcn;
     }
 
     /**
-     * @param UpdatedProjections $updatedProjections
+     * @param UpdatedProjections $other
      */
-    public function matches($updatedProjections): bool
+    public function matches($other): bool
     {
         $result = true;
-        foreach ($updatedProjections->getAll() as $projection) {
+        foreach ($other->getAll() as $projection) {
             $result = $result && ($projection::class === $this->projectionFqcn);
         }
         return $result;

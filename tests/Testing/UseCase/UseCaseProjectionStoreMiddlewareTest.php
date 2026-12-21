@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario;
+namespace Backslash\Testing\UseCase;
 
 use Backslash\Projection\ProjectionInterface;
 use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
@@ -10,12 +10,12 @@ use Backslash\ProjectionStore\ProjectionStore;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class ScenarioProjectionStoreMiddlewareTest extends TestCase
+class UseCaseProjectionStoreMiddlewareTest extends TestCase
 {
     #[Test]
     public function it_stores_a_projection_without_tracing(): void
     {
-        $trace = new ScenarioProjectionStoreMiddleware();
+        $trace = new UseCaseProjectionStoreMiddleware();
         $trace->stopTracing();
 
         $store = new ProjectionStore(new InMemoryProjectionStoreAdapter());
@@ -28,7 +28,7 @@ class ScenarioProjectionStoreMiddlewareTest extends TestCase
     #[Test]
     public function it_stores_a_projection_with_tracing(): void
     {
-        $trace = new ScenarioProjectionStoreMiddleware();
+        $trace = new UseCaseProjectionStoreMiddleware();
         $trace->startTracing();
 
         $store = new ProjectionStore(new InMemoryProjectionStoreAdapter());
@@ -44,7 +44,7 @@ class ScenarioProjectionStoreMiddlewareTest extends TestCase
     #[Test]
     public function it_removes_traced_projections_of_the_purged_class(): void
     {
-        $trace = new ScenarioProjectionStoreMiddleware();
+        $trace = new UseCaseProjectionStoreMiddleware();
         $trace->startTracing();
 
         $store = new ProjectionStore(new InMemoryProjectionStoreAdapter());
@@ -62,7 +62,7 @@ class ScenarioProjectionStoreMiddlewareTest extends TestCase
     #[Test]
     public function it_starts_and_stops_tracing(): void
     {
-        $trace = new ScenarioProjectionStoreMiddleware();
+        $trace = new UseCaseProjectionStoreMiddleware();
         $this->assertFalse($trace->isTracing());
 
         $trace->startTracing();

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario;
+namespace Backslash\Testing\UseCase;
 
 use Backslash\Event\Metadata;
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvent;
+use Backslash\Event\PendingEvents;
 use Backslash\Shared\Event\CourseCreatedEvent;
 use Backslash\Shared\Event\StudentNameChangedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
@@ -19,7 +19,7 @@ class PublishedEventsTest extends TestCase
     #[Test]
     public function it_counts_events(): void
     {
-        $publishedEvents = new PublishedEvents($this->getRecordedEventStream());
+        $publishedEvents = new PublishedEvents($this->getPendingEvents());
 
         $this->assertCount(3, $publishedEvents);
     }
@@ -27,7 +27,7 @@ class PublishedEventsTest extends TestCase
     #[Test]
     public function it_returns_events_of_type(): void
     {
-        $publishedEvents = new PublishedEvents($this->getRecordedEventStream());
+        $publishedEvents = new PublishedEvents($this->getPendingEvents());
 
         $this->assertCount(2, $publishedEvents->getAllOf(StudentRegisteredEvent::class));
         $this->assertCount(1, $publishedEvents->getAllOf(CourseCreatedEvent::class));
@@ -37,17 +37,17 @@ class PublishedEventsTest extends TestCase
     #[Test]
     public function it_returns_all_events(): void
     {
-        $publishedEvents = new PublishedEvents($this->getRecordedEventStream());
+        $publishedEvents = new PublishedEvents($this->getPendingEvents());
 
         $this->assertCount(3, $publishedEvents->getAll());
     }
 
-    private function getRecordedEventStream(): RecordedEventStream
+    private function getPendingEvents(): PendingEvents
     {
-        return new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
-            RecordedEvent::create(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), new DateTimeImmutable()),
-            RecordedEvent::create(new CourseCreatedEvent('A', 'FR101', 'French 101'), new Metadata(), new DateTimeImmutable()),
+        return new PendingEvents(
+            new PendingEvent(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            new PendingEvent(new StudentRegisteredEvent('2', 'Bill'), new Metadata(), new DateTimeImmutable()),
+            new PendingEvent(new CourseCreatedEvent('A', 'FR101', 'French 101'), new Metadata(), new DateTimeImmutable()),
         );
     }
 }

@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario\Constraint;
+namespace Backslash\Testing\UseCase\Constraint;
 
-use Backslash\Scenario\PublishedEvents;
+use Backslash\Testing\UseCase\PublishedEvents;
 use PHPUnit\Framework\Constraint\Constraint;
-use ReflectionClass;
 
 final class PublishedEventsMustContain extends Constraint
 {
@@ -14,19 +13,16 @@ final class PublishedEventsMustContain extends Constraint
 
     public function __construct(string $eventFqcn)
     {
-        if ((new ReflectionClass(Constraint::class))->hasMethod('__construct')) {
-            parent::__construct();
-        }
         $this->eventFqcn = $eventFqcn;
     }
 
     /**
-     * @param PublishedEvents $publishedEvents
+     * @param PublishedEvents $other
      */
-    public function matches($publishedEvents): bool
+    public function matches($other): bool
     {
-        foreach ($publishedEvents->getAll() as $recordedEvent) {
-            if ($recordedEvent->getEvent()::class === $this->eventFqcn) {
+        foreach ($other->getAll() as $publishedEvent) {
+            if ($publishedEvent->event::class === $this->eventFqcn) {
                 return true;
             }
         }

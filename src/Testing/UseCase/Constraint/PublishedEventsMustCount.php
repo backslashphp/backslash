@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario\Constraint;
+namespace Backslash\Testing\UseCase\Constraint;
 
-use Backslash\Scenario\PublishedEvents;
+use Backslash\Testing\UseCase\PublishedEvents;
 use PHPUnit\Framework\Constraint\Constraint;
-use ReflectionClass;
 
 final class PublishedEventsMustCount extends Constraint
 {
@@ -14,18 +13,15 @@ final class PublishedEventsMustCount extends Constraint
 
     public function __construct(int $count)
     {
-        if ((new ReflectionClass(Constraint::class))->hasMethod('__construct')) {
-            parent::__construct();
-        }
         $this->count = $count;
     }
 
     /**
-     * @param PublishedEvents $publishedEvents
+     * @param PublishedEvents $other
      */
-    public function matches($publishedEvents): bool
+    public function matches($other): bool
     {
-        return count($publishedEvents) === $this->count;
+        return count($other) === $this->count;
     }
 
     public function toString(): string

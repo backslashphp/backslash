@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario;
+namespace Backslash\Testing\UseCase;
 
 use Backslash\Shared\Projection\TestBarProjection;
 use Backslash\Shared\Projection\TestFooProjection;

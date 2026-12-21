@@ -2,19 +2,30 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario;
+namespace Backslash\Testing\UseCase;
 
-use Backslash\Scenario\Constraint\UpdatedProjectionsMustContain;
-use Backslash\Scenario\Constraint\UpdatedProjectionsMustContainExactly;
-use Backslash\Scenario\Constraint\UpdatedProjectionsMustContainOnly;
-use Backslash\Scenario\Constraint\UpdatedProjectionsMustCount;
-use Backslash\Scenario\Constraint\PublishedEventsMustContain;
-use Backslash\Scenario\Constraint\PublishedEventsMustContainExactly;
-use Backslash\Scenario\Constraint\PublishedEventsMustContainOnly;
-use Backslash\Scenario\Constraint\PublishedEventsMustCount;
+use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\EventBus\EventBus;
+use Backslash\EventStore\EventStoreInterface;
+use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
+use Backslash\ProjectionStore\ProjectionStore;
+use Backslash\Testing\UseCase\Constraint\UpdatedProjectionsMustContain;
+use Backslash\Testing\UseCase\Constraint\UpdatedProjectionsMustContainExactly;
+use Backslash\Testing\UseCase\Constraint\UpdatedProjectionsMustContainOnly;
+use Backslash\Testing\UseCase\Constraint\UpdatedProjectionsMustCount;
+use Backslash\Testing\UseCase\Constraint\PublishedEventsMustContain;
+use Backslash\Testing\UseCase\Constraint\PublishedEventsMustContainExactly;
+use Backslash\Testing\UseCase\Constraint\PublishedEventsMustContainOnly;
+use Backslash\Testing\UseCase\Constraint\PublishedEventsMustCount;
 
-trait AssertionsTrait
+/**
+ * Use case tests: the application started (event store, event bus, command and event handlers), the history given
+ * by events and commands, then assertions on the published events and the updated projections.
+ */
+trait UseCaseTestHelpersTrait
 {
+    private ?UseCaseEnvironment $useCaseEnvironment = null;
+
     public static function assertPublishedEventsContain(string $eventFqcn, PublishedEvents $publishedEvents): void
     {
         self::assertThat($publishedEvents, new PublishedEventsMustContain($eventFqcn));
@@ -79,5 +90,41 @@ trait AssertionsTrait
     public static function assertUpdatedProjectionsCount(int $count, UpdatedProjections $updatedProjections): void
     {
         self::assertThat($updatedProjections, new UpdatedProjectionsMustCount($count));
+    }
+
+    /**
+     * Receives the application's services, with their middlewares, and adds the tracing middlewares. Without a
+     * projection store, an in-memory one is used.
+     */
+    protected function setUpUseCases(
+        EventBus $eventBus,
+        DispatcherInterface $dispatcher,
+        EventStoreInterface $eventStore,
+        ?ProjectionStore $projectionStore = null,
+    ): void {
+        $eventBusMiddleware = new UseCaseEventBusMiddleware();
+        $eventBus->addInnerMiddleware($eventBusMiddleware);
+        $projectionStoreMiddleware = new UseCaseProjectionStoreMiddleware();
+        $projectionStore ??= new ProjectionStore(new InMemoryProjectionStoreAdapter());
+        $projectionStore->addInnerMiddleware($projectionStoreMiddleware);
+        $this->useCaseEnvironment = new UseCaseEnvironment(
+            $dispatcher,
+            $eventStore,
+            $eventBusMiddleware,
+            $projectionStoreMiddleware,
+        );
+    }
+
+    /**
+     * Runs the use cases in order, on the same application: each one sees what the previous ones wrote.
+     */
+    protected function runUseCases(UseCase ...$useCases): void
+    {
+        if ($this->useCaseEnvironment === null) {
+            throw UseCasesNotSetUpException::create();
+        }
+        foreach ($useCases as $useCase) {
+            $useCase->run($this->useCaseEnvironment);
+        }
     }
 }

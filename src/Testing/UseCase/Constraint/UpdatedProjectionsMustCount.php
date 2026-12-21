@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Backslash\Scenario\Constraint;
+namespace Backslash\Testing\UseCase\Constraint;
 
-use Backslash\Scenario\UpdatedProjections;
+use Backslash\Testing\UseCase\UpdatedProjections;
 use PHPUnit\Framework\Constraint\Constraint;
-use ReflectionClass;
 
 final class UpdatedProjectionsMustCount extends Constraint
 {
@@ -14,18 +13,15 @@ final class UpdatedProjectionsMustCount extends Constraint
 
     public function __construct(int $count)
     {
-        if ((new ReflectionClass(Constraint::class))->hasMethod('__construct')) {
-            parent::__construct();
-        }
         $this->count = $count;
     }
 
     /**
-     * @param UpdatedProjections $updatedProjections
+     * @param UpdatedProjections $other
      */
-    public function matches($updatedProjections): bool
+    public function matches($other): bool
     {
-        return count($updatedProjections) === $this->count;
+        return count($other) === $this->count;
     }
 
     public function toString(): string
