@@ -22,6 +22,7 @@
     </forbiddenFunctions>
     <issueHandlers>
         <PossiblyUnusedMethod errorLevel="suppress"/>
+        <PossiblyUnusedProperty errorLevel="suppress"/>
         <UnusedClass errorLevel="suppress"/>
     </issueHandlers>
 </psalm>
