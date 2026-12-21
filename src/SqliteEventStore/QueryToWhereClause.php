@@ -53,13 +53,13 @@ final class QueryToWhereClause
         }
 
         $itemStatements = [];
-        foreach ($this->query->getItems() as $item) {
+        foreach ($this->query->items as $item) {
             $conditions = [];
 
-            if (count($item->getEventClasses())) {
+            if (count($item->eventClasses)) {
                 $eventNames = array_map(
                     fn ($eventClass) => $this->eventNameResolver->resolveName($eventClass),
-                    $item->getEventClasses(),
+                    $item->eventClasses,
                 );
                 $conditions[] = sprintf(
                     '`event_name` IN (%s)',
@@ -68,14 +68,14 @@ final class QueryToWhereClause
                 $this->values = array_merge($this->values, $eventNames);
             }
 
-            foreach ($item->getIdentifiers() as $identifier) {
+            foreach ($item->identifiers as $identifier) {
                 $conditions[] = $this->buildChildTableSubquery('event_store_identifiers');
-                $this->values = array_merge($this->values, [$identifier->getName(), $identifier->getValue()]);
+                $this->values = array_merge($this->values, [$identifier->name, $identifier->value]);
             }
 
-            foreach ($item->getMetadata() as $metadata) {
+            foreach ($item->metadata as $metadata) {
                 $conditions[] = $this->buildChildTableSubquery('event_store_metadata');
-                $this->values = array_merge($this->values, [$metadata->getName(), $metadata->getValue()]);
+                $this->values = array_merge($this->values, [$metadata->name, $metadata->value]);
             }
 
             $itemStatements[] = count($conditions) ? implode(' AND ', $conditions) : '1=1';

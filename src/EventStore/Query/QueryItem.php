@@ -4,55 +4,48 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore\Query;
 
-final class QueryItem
+use Backslash\Event\EventInterface;
+use NoDiscard;
+
+/**
+ * One item of a query. Its filters combine with AND, and the classes of its EventClass filters combine with OR.
+ * An item without an EventClass filter matches every class.
+ */
+final readonly class QueryItem
 {
-    /** @var string[] */
-    private array $eventClasses = [];
+    /** @var list<class-string<EventInterface>> */
+    public array $eventClasses;
 
-    /** @var Identifier[] */
-    private array $identifiers = [];
+    /** @var list<Identifier> */
+    public array $identifiers;
 
-    /** @var Metadata[] */
-    private array $metadata = [];
+    /** @var list<Metadata> */
+    public array $metadata;
 
     public function __construct(EventClass|Identifier|Metadata $filter, EventClass|Identifier|Metadata ...$filters)
     {
-        foreach ([$filter, ...$filters] as $eachFilter) {
-            $this->add($eachFilter);
+        $eventClasses = [];
+        $identifiers = [];
+        $metadata = [];
+        foreach (array_values([$filter, ...$filters]) as $eachFilter) {
+            match (true) {
+                $eachFilter instanceof EventClass => $eventClasses = [...$eventClasses, ...$eachFilter->classes],
+                $eachFilter instanceof Identifier => $identifiers[] = $eachFilter,
+                $eachFilter instanceof Metadata => $metadata[] = $eachFilter,
+            };
         }
+        $this->eventClasses = $eventClasses;
+        $this->identifiers = $identifiers;
+        $this->metadata = $metadata;
     }
 
+    #[NoDiscard]
     public function with(EventClass|Identifier|Metadata $filter): self
     {
-        $clone = clone $this;
-        $clone->add($filter);
-        return $clone;
-    }
-
-    /** @return string[] */
-    public function getEventClasses(): array
-    {
-        return $this->eventClasses;
-    }
-
-    /** @return Identifier[] */
-    public function getIdentifiers(): array
-    {
-        return $this->identifiers;
-    }
-
-    /** @return Metadata[] */
-    public function getMetadata(): array
-    {
-        return $this->metadata;
-    }
-
-    private function add(EventClass|Identifier|Metadata $filter): void
-    {
-        match (true) {
-            $filter instanceof EventClass => $this->eventClasses = [...$this->eventClasses, ...$filter->getValues()],
-            $filter instanceof Identifier => $this->identifiers[] = $filter,
-            $filter instanceof Metadata => $this->metadata[] = $filter,
+        return match (true) {
+            $filter instanceof EventClass => clone($this, ['eventClasses' => [...$this->eventClasses, ...$filter->classes]]),
+            $filter instanceof Identifier => clone($this, ['identifiers' => [...$this->identifiers, $filter]]),
+            $filter instanceof Metadata => clone($this, ['metadata' => [...$this->metadata, $filter]]),
         };
     }
 }
