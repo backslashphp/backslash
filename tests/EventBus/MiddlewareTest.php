@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvents;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +20,7 @@ class MiddlewareTest extends TestCase
         $bus->addMiddleware(new TestMiddleware('mw2', $output));
         $bus->addMiddleware(new TestMiddleware('mw3', $output));
 
-        $bus->publish(new RecordedEventStream());
+        $bus->publish(new PendingEvents());
         $this->assertEquals(
             $output,
             [
@@ -43,7 +43,7 @@ class MiddlewareTest extends TestCase
         $bus->addMiddleware(new TestMiddleware('outer', $output));
         $bus->addInnerMiddleware(new TestMiddleware('inner', $output));
 
-        $bus->publish(new RecordedEventStream());
+        $bus->publish(new PendingEvents());
         $this->assertEquals(
             [
                 'before outer',

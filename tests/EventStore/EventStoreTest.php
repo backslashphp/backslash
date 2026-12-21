@@ -135,10 +135,11 @@ class EventStoreTest extends TestCase
         $this->assertEquals($time, $stored->first()->time);
         $this->assertEquals($time, $stored->last()->time);
         $this->assertCount(1, $this->eventBus->published);
-        $published = $this->eventBus->published[0]->getRecordedEvents();
-        $this->assertEquals(new StudentRegisteredEvent('1', 'John'), $published[0]->getEvent());
-        $this->assertEquals(new StudentNameChangedEvent('1', 'John', 'James'), $published[1]->getEvent());
-        $this->assertEquals($time, $published[1]->getRecordTime());
+        $published = $this->eventBus->published[0];
+        $this->assertCount(2, $published);
+        $this->assertEquals(new StudentRegisteredEvent('1', 'John'), $published->first()->event);
+        $this->assertEquals(new StudentNameChangedEvent('1', 'John', 'James'), $published->last()->event);
+        $this->assertEquals($time, $published->last()->time);
     }
 
     #[Test]

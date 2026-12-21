@@ -4,28 +4,18 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEvent;
-use RuntimeException;
+use Backslash\Event\PendingEvent;
 
 trait EventHandlerTrait
 {
-    public function handle(RecordedEvent $recordedEvent): void
+    public function handle(PendingEvent $event): void
     {
-        $event = $recordedEvent->getEvent();
-
-        $classParts = explode('\\', $event::class);
+        $classParts = explode('\\', $event->event::class);
         $method = 'handle' . end($classParts);
 
-        if (method_exists($this, $method)) {
-            $this->$method($event, $recordedEvent);
-        } else {
-            throw new RuntimeException(
-                sprintf(
-                    'Function "%s" must be implemented in class %s',
-                    $method,
-                    $this::class,
-                ),
-            );
+        if (!method_exists($this, $method)) {
+            throw HandlerMethodNotFoundException::forEvent($event->event, $method, $this);
         }
+        $this->$method($event->event, $event);
     }
 }

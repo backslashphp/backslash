@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Backslash\EventBus;
 
 use Backslash\Event\EventInterface;
-use Backslash\Event\RecordedEvent;
+use Backslash\Event\PendingEvent;
 
 class TestGlobalEventHandler implements EventHandlerInterface
 {
     /** @var EventInterface[] */
     private array $handledEvents = [];
 
-    public function handle(RecordedEvent $recordedEvent): void
+    public function handle(PendingEvent $event): void
     {
-        $this->handledEvents[] = $recordedEvent->getEvent();
+        $this->handledEvents[] = $event->event;
     }
 
     /** @return EventInterface[] */

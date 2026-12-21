@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\PendingEvent;
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
 use Backslash\Event\SequencedEvents;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\Query\AllEvents;
@@ -102,11 +99,7 @@ final class EventStoreCore implements EventStoreInterface
         $model->clearChanges();
         unset($this->loaded[$model]);
 
-        // Until the event bus receives PendingEvents (step 7 of the 5.0 plan), they are published as a stream.
-        $this->eventBus->publish(new RecordedEventStream(...array_map(
-            fn (PendingEvent $event): RecordedEvent => RecordedEvent::create($event->event, $event->metadata, $event->time),
-            $pendingEvents->events,
-        )));
+        $this->eventBus->publish($pendingEvents);
     }
 
     public function fetch(NoEvents|AllEvents|Query $selection, ?ReadOptions $options = null): SequencedEvents

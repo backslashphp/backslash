@@ -55,8 +55,8 @@ EventBus.publish() → EventHandlers (Projectors)
 
 **`Event/`** - Event classes and interfaces
 - `EventInterface.php` - Base contract with serialization
-- `RecordedEvent.php` - Wraps events with metadata and timestamp
-- `RecordedEventStream.php` - Collection of events
+- `NewEvent.php` / `PendingEvent.php` / `SequencedEvent.php` - Envelopes for each stage of an event: recorded by a
+  model (event and metadata), stored (plus the time), committed (plus the sequence position); each has a collection
 - `Identifiers.php` - Multi-entity identification for consistency boundaries
 - `Metadata.php` - Metadata storage
 
@@ -70,8 +70,8 @@ EventBus.publish() → EventHandlers (Projectors)
 **`EventBus/`** - Publishes events to handlers
 - `EventBus.php` - Main event bus with middleware
 - `Publisher.php` - Routes events to subscribed handlers
-- `EventHandlerInterface.php` - Contract for handlers
-- `EventHandlerTrait.php` - Auto-routes to `handle{EventName}` methods
+- `EventHandlerInterface.php` - Contract for handlers, receive a `PendingEvent`
+- `EventHandlerTrait.php` - Auto-routes to `handle{EventName}` methods, throws `HandlerMethodNotFoundException`
 - `EventHandlerProxy.php` - Lazy-loads handlers
 
 **`ProjectionStore/`** - Persists read models
@@ -354,7 +354,7 @@ class StudentProjector implements EventHandlerInterface
     // Automatically routed for StudentRegistered
     private function handleStudentRegistered(
         StudentRegistered $event,
-        RecordedEvent $recordedEvent
+        PendingEvent $envelope
     ): void {
         // ...
     }
@@ -411,21 +411,20 @@ $query = new Query(Identifier::is('courseId', $courseId))
 $enrollment = $eventStore->loadModel(Enrollment::class, $query);
 ```
 
-### 6. Recorded Event Wrapping
+### 6. Event Envelopes
 
-Raw events are wrapped in `RecordedEvent` with metadata.
+Event handlers receive the event and its `PendingEvent` envelope, with metadata and time but without the sequence
+position: synchronous handlers run before the commit, when an event store may not have assigned positions yet.
+Consumers that need the position read the event store after the commit with `fetch()` and receive `SequencedEvent`s.
 
 ```php
-// Event handler receives both
 private function handleStudentRegistered(
     StudentRegistered $event,        // Pure domain event
-    RecordedEvent $recordedEvent     // With metadata and timestamp
+    PendingEvent $envelope           // With metadata and time
 ): void {
-    // Access metadata
-    $correlationId = $recordedEvent->metadata->get('correlationId');
-    $occurredAt = $recordedEvent->occurredAt;
+    $correlationId = $envelope->metadata->get('correlationId');
+    $time = $envelope->time;
 
-    // Domain data
     $studentId = $event->studentId;
 }
 ```
@@ -448,8 +447,8 @@ $dispatcher->addMiddleware($middleware);
 ### Event Bus
 
 ```php
-// Publish events
-$eventBus->publish($stream);
+// Publish events (PendingEvents)
+$eventBus->publish($events);
 
 // Subscribe to an event
 $eventBus->subscribe(EventClass::class, $handler);

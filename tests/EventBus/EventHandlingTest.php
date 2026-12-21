@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Backslash\EventBus;
 
 use Backslash\Event\Metadata;
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvent;
+use Backslash\Event\PendingEvents;
 use Backslash\Shared\Event\StudentNameChangedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
 use PHPUnit\Framework\Attributes\Test;
@@ -16,7 +16,7 @@ use DateTimeImmutable;
 class EventHandlingTest extends TestCase
 {
     #[Test]
-    public function it_publishes_stream_to_subscribed_handlers(): void
+    public function it_publishes_events_to_subscribed_handlers(): void
     {
         $bus = new EventBus();
         $handler1 = new TestEventHandler1();
@@ -25,15 +25,15 @@ class EventHandlingTest extends TestCase
         $bus->subscribe(StudentRegisteredEvent::class, $handler1);
         $bus->subscribe(StudentNameChangedEvent::class, $handler2);
 
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
-            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
+        $events = new PendingEvents(
+            new PendingEvent(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            new PendingEvent(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
         );
 
         $this->assertEmpty($handler1->getHandledEvents());
         $this->assertEmpty($handler2->getHandledEvents());
 
-        $bus->publish($stream);
+        $bus->publish($events);
 
         $this->assertCount(1, $handler1->getHandledEvents());
         $this->assertInstanceOf(StudentRegisteredEvent::class, $handler1->getHandledEvents()[0]);
@@ -50,14 +50,14 @@ class EventHandlingTest extends TestCase
 
         $bus->subscribeAll($globalHandler);
 
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
-            RecordedEvent::create(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
+        $events = new PendingEvents(
+            new PendingEvent(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+            new PendingEvent(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
         );
 
         $this->assertEmpty($globalHandler->getHandledEvents());
 
-        $bus->publish($stream);
+        $bus->publish($events);
 
         $this->assertCount(2, $globalHandler->getHandledEvents());
         $this->assertInstanceOf(StudentRegisteredEvent::class, $globalHandler->getHandledEvents()[0]);
@@ -74,11 +74,11 @@ class EventHandlingTest extends TestCase
         $bus->subscribe(StudentRegisteredEvent::class, $specificHandler);
         $bus->subscribeAll($globalHandler);
 
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+        $events = new PendingEvents(
+            new PendingEvent(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
 
-        $bus->publish($stream);
+        $bus->publish($events);
 
         // Both handlers should have received the event
         $this->assertCount(1, $specificHandler->getHandledEvents());
@@ -98,11 +98,11 @@ class EventHandlingTest extends TestCase
         $bus->subscribeAll($globalHandler1);
         $bus->subscribeAll($globalHandler2);
 
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+        $events = new PendingEvents(
+            new PendingEvent(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
 
-        $bus->publish($stream);
+        $bus->publish($events);
 
         $this->assertCount(1, $globalHandler1->getHandledEvents());
         $this->assertCount(1, $globalHandler2->getHandledEvents());
@@ -119,13 +119,43 @@ class EventHandlingTest extends TestCase
         // Subscribe to all events
         $bus->subscribeAll($handler);
 
-        $stream = new RecordedEventStream(
-            RecordedEvent::create(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
+        $events = new PendingEvents(
+            new PendingEvent(new StudentRegisteredEvent('1', 'John'), new Metadata(), new DateTimeImmutable()),
         );
 
-        $bus->publish($stream);
+        $bus->publish($events);
 
         // Handler should be called only once, not twice
         $this->assertCount(1, $handler->getHandledEvents());
+    }
+
+    #[Test]
+    public function it_passes_the_event_and_its_envelope_to_the_handler_method(): void
+    {
+        $bus = new EventBus();
+        $handler = new TestEventHandler1();
+        $bus->subscribe(StudentRegisteredEvent::class, $handler);
+        $envelope = new PendingEvent(
+            new StudentRegisteredEvent('1', 'John'),
+            new Metadata()->with('correlationId', 'abc'),
+            new DateTimeImmutable('2026-01-02T03:04:05+00:00'),
+        );
+
+        $bus->publish(new PendingEvents($envelope));
+
+        $this->assertSame([$envelope], $handler->getHandledEnvelopes());
+    }
+
+    #[Test]
+    public function it_refuses_an_event_without_handler_method(): void
+    {
+        $bus = new EventBus();
+        $bus->subscribe(StudentNameChangedEvent::class, new TestEventHandler1());
+
+        $this->expectException(HandlerMethodNotFoundException::class);
+        $this->expectExceptionMessage('handleStudentNameChangedEvent');
+        $bus->publish(new PendingEvents(
+            new PendingEvent(new StudentNameChangedEvent('1', 'John', 'James'), new Metadata(), new DateTimeImmutable()),
+        ));
     }
 }

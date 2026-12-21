@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\EventBus;
 
 use Backslash\Event\EventInterface;
-use Backslash\Event\RecordedEvent;
+use Backslash\Event\PendingEvent;
 use Backslash\Shared\Event\StudentNameChangedEvent;
 
 class TestEventHandler2 implements EventHandlerInterface
@@ -28,7 +28,7 @@ class TestEventHandler2 implements EventHandlerInterface
         return $this->handledEvents;
     }
 
-    private function handleStudentNameChangedEvent(StudentNameChangedEvent $event, RecordedEvent $recordedEvent): void
+    private function handleStudentNameChangedEvent(StudentNameChangedEvent $event, PendingEvent $envelope): void
     {
         $this->handledEvents[] = $event;
     }

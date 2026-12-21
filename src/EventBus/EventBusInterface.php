@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-interface EventBusInterface extends EventStreamPublisherInterface
+interface EventBusInterface extends EventPublisherInterface
 {
     public function subscribe(string $eventClass, EventHandlerInterface $subscriber): void;
 

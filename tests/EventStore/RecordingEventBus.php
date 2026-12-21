@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvents;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventBus\EventHandlerInterface;
 use Closure;
@@ -14,16 +14,16 @@ use Closure;
  */
 class RecordingEventBus implements EventBusInterface
 {
-    /** @var list<RecordedEventStream> */
+    /** @var list<PendingEvents> */
     public array $published = [];
 
     public ?Closure $onPublish = null;
 
-    public function publish(RecordedEventStream $stream): void
+    public function publish(PendingEvents $events): void
     {
-        $this->published[] = $stream;
+        $this->published[] = $events;
         if ($this->onPublish !== null) {
-            ($this->onPublish)($stream);
+            ($this->onPublish)($events);
         }
     }
 

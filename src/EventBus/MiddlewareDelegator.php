@@ -4,22 +4,25 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvents;
 
-final class MiddlewareDelegator implements EventStreamPublisherInterface
+/**
+ * @internal
+ */
+final class MiddlewareDelegator implements EventPublisherInterface
 {
     private MiddlewareInterface $middleware;
 
-    private ?EventStreamPublisherInterface $next;
+    private EventPublisherInterface $next;
 
-    public function __construct(MiddlewareInterface $middleware, ?EventStreamPublisherInterface $next = null)
+    public function __construct(MiddlewareInterface $middleware, EventPublisherInterface $next)
     {
         $this->middleware = $middleware;
         $this->next = $next;
     }
 
-    public function publish(RecordedEventStream $stream): void
+    public function publish(PendingEvents $events): void
     {
-        $this->middleware->publish($stream, $this->next);
+        $this->middleware->publish($events, $this->next);
     }
 }

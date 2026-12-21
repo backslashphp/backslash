@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvents;
 
 final class EventBus implements EventBusInterface
 {
@@ -13,7 +13,7 @@ final class EventBus implements EventBusInterface
     /** @var MiddlewareInterface[] */
     private array $middlewares;
 
-    private ?EventStreamPublisherInterface $chain = null;
+    private EventPublisherInterface $chain;
 
     public function __construct()
     {
@@ -40,12 +40,9 @@ final class EventBus implements EventBusInterface
         return $this->middlewares;
     }
 
-    public function publish(RecordedEventStream $stream): void
+    public function publish(PendingEvents $events): void
     {
-        if (!$this->chain) {
-            $this->chainMiddlewares();
-        }
-        $this->chain->publish($stream);
+        $this->chain->publish($events);
     }
 
     public function subscribe(string $eventClass, EventHandlerInterface $subscriber): void
@@ -63,9 +60,9 @@ final class EventBus implements EventBusInterface
         $this->chain = array_reduce(
             $this->middlewares,
             fn (
-                EventStreamPublisherInterface $carry,
+                EventPublisherInterface $carry,
                 MiddlewareInterface $item,
-            ): EventStreamPublisherInterface => new MiddlewareDelegator($item, $carry),
+            ): EventPublisherInterface => new MiddlewareDelegator($item, $carry),
             $this->publisher,
         );
     }

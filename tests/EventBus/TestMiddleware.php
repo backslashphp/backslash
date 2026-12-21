@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvents;
 
 class TestMiddleware implements MiddlewareInterface
 {
@@ -18,10 +18,10 @@ class TestMiddleware implements MiddlewareInterface
         $this->output = &$output;
     }
 
-    public function publish(RecordedEventStream $stream, EventStreamPublisherInterface $next): void
+    public function publish(PendingEvents $events, EventPublisherInterface $next): void
     {
         $this->output[] = 'before ' . $this->name;
-        $next->publish($stream);
+        $next->publish($events);
         $this->output[] = 'after ' . $this->name;
     }
 }

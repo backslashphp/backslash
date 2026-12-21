@@ -4,30 +4,29 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\PendingEvent;
+use Backslash\Event\PendingEvents;
 
-final class Publisher implements EventStreamPublisherInterface
+/**
+ * @internal
+ */
+final class Publisher implements EventPublisherInterface
 {
-    /** @var EventHandlerInterface[][] */
+    /** @var array<string, list<EventHandlerInterface>> */
     private array $subscribers = [];
 
-    /** @var EventHandlerInterface[] */
+    /** @var list<EventHandlerInterface> */
     private array $globalSubscribers = [];
 
-    public function publish(RecordedEventStream $stream): void
+    public function publish(PendingEvents $events): void
     {
-        $recordedEvents = $stream->getRecordedEvents();
-        foreach ($recordedEvents as $recordedEvent) {
-            $this->forwardToSubscribers($recordedEvent);
+        foreach ($events as $event) {
+            $this->forwardToSubscribers($event);
         }
     }
 
     public function subscribe(string $eventClass, EventHandlerInterface $subscriber): void
     {
-        if (!isset($this->subscribers[$eventClass])) {
-            $this->subscribers[$eventClass] = [];
-        }
         $this->subscribers[$eventClass][] = $subscriber;
     }
 
@@ -36,31 +35,17 @@ final class Publisher implements EventStreamPublisherInterface
         $this->globalSubscribers[] = $subscriber;
     }
 
-    private function forwardToSubscribers(RecordedEvent $recordedEvent): void
+    private function forwardToSubscribers(PendingEvent $event): void
     {
-        $subscribers = $this->resolveSubscribers($recordedEvent);
+        $subscribers = $this->subscribers[$event->event::class] ?? [];
         foreach ($subscribers as $subscriber) {
-            $subscriber->handle($recordedEvent);
+            $subscriber->handle($event);
         }
 
         foreach ($this->globalSubscribers as $subscriber) {
             if (!in_array($subscriber, $subscribers, true)) {
-                $subscriber->handle($recordedEvent);
+                $subscriber->handle($event);
             }
         }
-    }
-
-    /** @return EventHandlerInterface[] */
-    private function resolveSubscribers(RecordedEvent $recordedEvent): array
-    {
-        $name = $recordedEvent->getEvent()::class;
-        if (!isset($this->subscribers[$name])) {
-            return [];
-        }
-        $subscribers = [];
-        foreach ($this->subscribers[$name] as $subscriber) {
-            $subscribers[] = $subscriber;
-        }
-        return $subscribers;
     }
 }

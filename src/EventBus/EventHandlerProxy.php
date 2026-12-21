@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\EventBus;
 
-use Backslash\Event\RecordedEvent;
+use Backslash\Event\PendingEvent;
 
 final class EventHandlerProxy implements EventHandlerInterface
 {
@@ -18,12 +18,12 @@ final class EventHandlerProxy implements EventHandlerInterface
         $this->resolver = $resolver;
     }
 
-    public function handle(RecordedEvent $recordedEvent): void
+    public function handle(PendingEvent $event): void
     {
         if (!$this->handler) {
             $resolver = $this->resolver;
             $this->handler = $resolver();
         }
-        $this->handler->handle($recordedEvent);
+        $this->handler->handle($event);
     }
 }
