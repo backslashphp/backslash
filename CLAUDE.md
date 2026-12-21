@@ -125,6 +125,12 @@ EventBus.publish() → EventHandlers (Projectors)
 
 #### Testing
 
+Everything that depends on PHPUnit is under `Backslash\Testing`, one sub-namespace per kind of test.
+
+**`Testing/Model/`** - Unit tests of a model's decisions, without event store, bus or projections
+- `ModelTestHelpersTrait.php` - `rebuildModel()`, `assertModelRecorded()`, `assertModelRecordedNothing()`,
+  `setModelMetadataProvider()`
+
 **`Scenario/`** - BDD-style testing component
 - `Scenario.php` - Test orchestrator with in-memory event store
 - `Play.php` - Individual test scenario definition
