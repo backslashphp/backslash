@@ -3,8 +3,20 @@ title: "Setting Up Tests"
 weight: 1
 ---
 
-Testing event-sourced applications requires specific infrastructure setup. This section shows how to configure PHPUnit
-and create a base test case for your Backslash application.
+Backslash provides PHPUnit helpers for two kinds of tests, under `Backslash\Testing`:
+
+| Namespace                    | What is tested                                       | With                                 |
+|------------------------------|------------------------------------------------------|--------------------------------------|
+| `Backslash\Testing\Model`    | a decision of a model, in isolation                  | events, the model's recorded changes |
+| `Backslash\Testing\UseCase`  | a use case, from the command to the projections      | the application started, commands    |
+
+**Model tests** check the business rules of a model without any infrastructure: no event store, no event bus, no
+projections. They run in milliseconds. **Use case tests** check a complete use case in the most realistic context: the
+application is started, the history is built by commands, and assertions are made on the published events and the
+updated projections.
+
+The two complement each other: model tests cover every rule of a model, use case tests cover how the pieces work
+together. Keep them in separate test cases, since their setups have nothing in common.
 
 ## Installing PHPUnit
 
@@ -16,76 +28,92 @@ composer require --dev phpunit/phpunit
 
 ## Creating phpunit.xml
 
-Create a `phpunit.xml` configuration file in your project root:
+Create a `phpunit.xml` configuration file in your project root, with one test suite per kind of test:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit bootstrap="vendor/autoload.php">
     <testsuites>
-        <testsuite name="Application Tests">
-            <directory>tests</directory>
+        <testsuite name="Model">
+            <directory>tests/Model</directory>
+        </testsuite>
+        <testsuite name="UseCase">
+            <directory>tests/UseCase</directory>
         </testsuite>
     </testsuites>
     <php>
-        <env name="TESTING" value="true"/>
-        <env name="PDO_DSN" value="sqlite:memory:"/>
+        <env name="APP_ENV" value="testing"/>
     </php>
 </phpunit>
 ```
 
-## Creating a base test case
+Run the model tests while developing, and every test in continuous integration:
 
-Create an abstract base test case that sets up the infrastructure components needed for testing. The primary goal is to
-instantiate a `Scenario` object, which will be used by test scenarios explained
-in [section 13](13-writing-test-scenarios.md).
+```shell
+vendor/bin/phpunit --testsuite Model
+vendor/bin/phpunit
+```
 
-The way you obtain Backslash components depends heavily on how your application is structured. Most PHP applications
-use a dependency injection container. Here's an example using a PSR-11 container:
+## Configuring the application for tests
+
+Use case tests run with the application's own services, with their middlewares. Configure your container so that, when
+`APP_ENV` is `testing`, the event store and the projection store use the in-memory adapters:
+
+```php
+SqliteEventStoreAdapter::class => /* ... */,
+
+EventStoreInterface::class => function (ContainerInterface $c) {
+    $adapter = getenv('APP_ENV') === 'testing'
+        ? new InMemoryEventStoreAdapter()
+        : $c->get(SqliteEventStoreAdapter::class);
+
+    return new EventStore($adapter, $c->get(EventBusInterface::class), /* ... */);
+},
+```
+
+In-memory adapters need no database: each test starts from an empty event store, and no test touches a file. If you
+prefer to run the tests on SQLite, use an in-memory database (`sqlite::memory:`) and call `setupDatabase()` on the
+adapters in the base test case.
+
+## Creating a base test case for use cases
+
+Create an abstract base test case that starts the application and gives its services to `UseCaseTestHelpersTrait`.
+The way you obtain the services depends on how your application is structured. Here's an example using a PSR-11
+container:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace Tests;
+namespace Tests\UseCase;
 
 use Backslash\CommandDispatcher\DispatcherInterface;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\EventStoreInterface;
-use Backslash\PdoEventStore\PdoEventStoreAdapter;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
-use Backslash\Scenario\AssertionsTrait;
-use Backslash\Scenario\Scenario;
-use PHPUnit\Framework\TestCase as PHPUnitTestCase;
+use Backslash\Testing\UseCase\UseCaseTestHelpersTrait;
+use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
-abstract class TestCase extends PHPUnitTestCase
+abstract class UseCaseTestCase extends TestCase
 {
-    use AssertionsTrait;
+    use UseCaseTestHelpersTrait;
 
-    protected Scenario $scenario;
+    protected ContainerInterface $container;
 
-    private ContainerInterface $container;
-
-    public function setUp(): void
+    protected function setUp(): void
     {
         parent::setUp();
 
         // Bootstrap your DI container
-        $this->container = require __DIR__ . '/../bootstrap.php';
+        $this->container = require __DIR__ . '/../../bootstrap.php';
 
-        // Create table for the EventStore – Make sure your DI container uses the PDO_DSN variable in phpunit.xml when running tests!
-        /** @var PdoEventStoreAdapter $adapter */
-        $adapter = $this->container->get(PdoEventStoreAdapter::class);
-        $adapter->setupDatabase();
-
-        // Create Scenario instance with required dependencies
-        $this->scenario = new Scenario(
+        $this->setUpUseCases(
             $this->container->get(EventBusInterface::class),
             $this->container->get(DispatcherInterface::class),
-            // Your DI container must use the InMemoryProjectionStoreAdapter when running tests.
+            $this->container->get(EventStoreInterface::class),
             $this->container->get(ProjectionStoreInterface::class),
-            $this->container->get(EventStoreInterface::class)
         );
 
         // Set up initial test data
@@ -96,7 +124,7 @@ abstract class TestCase extends PHPUnitTestCase
     {
         $dispatcher = $this->container->get(DispatcherInterface::class);
 
-        // Dispatch commands to generate data used by test scenarios
+        // Dispatch commands to generate data used by the tests
         // Example: $dispatcher->dispatch(new RegisterUserCommand('user-1', 'John', 'Smith'));
     }
 }
@@ -104,13 +132,20 @@ abstract class TestCase extends PHPUnitTestCase
 
 This base test case provides:
 
-- **Container bootstrap**: Loads the application's dependency injection container
-- **Database setup**: Creates EventStore tables by calling `PdoEventStoreAdapter::setupDatabase()`
-- **In-memory SQLite**: Fast and isolated; each test gets a fresh database without external dependencies
-- **Scenario instance**: Ready-to-use `Scenario` with EventBus, Dispatcher, and ProjectionStore
-- **AssertionsTrait**: Provides scenario-specific assertions like `assertPublishedEventsContain()`,
-  `assertPublishedEventsCount()`, and `assertUpdatedProjectionsContain()`, which will be covered in section 13
+- **Container bootstrap**: Loads the application's dependency injection container; build a new one for each test, so
+  that every test starts from an empty event store
+- **The application's services**: `setUpUseCases()` receives the `EventBus`, the `Dispatcher`, the `EventStore` and,
+  optionally, the `ProjectionStore`; without a projection store, an in-memory one is used
+- **Use case helpers**: `runUseCases()` and the assertions on published events and updated projections, covered in
+  [Testing Use Cases](/docs/testing/testing-use-cases/)
 - **Initial test data**: Optional `createInitialTestData()` method to set up common fixtures shared across tests; use
   this to create baseline data like system users or default configurations, avoiding duplication in individual tests
+
+Model tests need no base test case: they extend PHPUnit's `TestCase` and use `ModelTestHelpersTrait` (see
+[Testing Models](/docs/testing/testing-models/)). Create one only to share something between them, such as a fake
+metadata provider.
+
+Backslash provides traits rather than base classes, so that your base test cases can extend the one of your framework,
+such as `KernelTestCase` in Symfony or `Tests\TestCase` in Laravel.
 
 ---
