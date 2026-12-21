@@ -10,7 +10,8 @@ use Backslash\Event\NewEvents;
 use Backslash\MetadataProvider\MetadataProviderInterface;
 
 /**
- * A model is created by the event store with `new $modelClass()`, without arguments.
+ * Makes a decision from the events of its selection, and records the events of the decision. It is never persisted:
+ * the event store creates it with `new $modelClass()`, without arguments, and replays its events for each decision.
  */
 interface ModelInterface
 {

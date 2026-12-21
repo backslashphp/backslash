@@ -13,7 +13,8 @@ use Backslash\MetadataProvider\MetadataProviderInterface;
 
 /**
  * Implements ModelInterface. An event is routed to the model's `apply{EventShortName}()` method, which receives the
- * event and its metadata, during the replay as well as when the model records it.
+ * event and its metadata, during the replay as well as when the model records it. An event without such a method is
+ * ignored: it changes nothing in the state the model needs.
  */
 trait ModelTrait
 {
@@ -42,6 +43,10 @@ trait ModelTrait
         $this->_changes = [];
     }
 
+    /**
+     * Records an event of a decision: gets its metadata from the provider, applies it to the state, then adds it to
+     * the changes the event store will store.
+     */
     protected function record(EventInterface $event): void
     {
         $this->_metadataProvider ??= new EmptyMetadataProvider();
