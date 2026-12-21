@@ -33,19 +33,19 @@
         </div>
         <div class="col-lg-5">
           <h2 class="h4">Built-in persistence</h2>
-          <p>PDO-compatible adapters for storing events and projections are included. Supports MySQL and SQLite out of the box.</p>
+          <p>SQLite adapters for storing events and projections are included, along with in-memory adapters for tests and demos.</p>
         </div>
         <div class="col-lg-5">
           <h2 class="h4">Optimistic concurrency control</h2>
-          <p>Prevent race conditions with built-in version checking that detects concurrent modifications.</p>
+          <p>Prevent race conditions with a conditional append that fails when an event relevant to the decision was stored after it was read.</p>
         </div>
         <div class="col-lg-5">
           <h2 class="h4">Extensible through middleware</h2>
           <p>Add logging, validation, transactions, or any cross-cutting concern by wrapping core operations with middleware.</p>
         </div>
         <div class="col-lg-5">
-          <h2 class="h4">BDD-style testing</h2>
-          <p>Write expressive tests using the Scenario component with given-when-then syntax that reads like specifications.</p>
+          <h2 class="h4">Testing helpers</h2>
+          <p>Unit test the decisions of models without any infrastructure, and test complete use cases with a given-when-then syntax.</p>
         </div>
         <div class="col-lg-5">
           <h2 class="h4"></h2>
