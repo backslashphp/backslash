@@ -29,6 +29,11 @@ final class EventPublishingInspector implements InspectorInterface
     /** @var ?callable(SequencedEvent): void */
     private $after;
 
+    /**
+     * @param callable(SequencedEvent): void|null $before Called before each event is published.
+     * @param callable(SequencedEvent): void|null $after  Called once each event is published, for example to save a
+     *                                                    checkpoint.
+     */
     public function __construct(
         EventBusInterface $eventBus,
         NoEvents|AllEvents|Query $selection = new AllEvents(),
