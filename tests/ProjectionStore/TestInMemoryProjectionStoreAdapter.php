@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
-use Generator;
 
 class TestInMemoryProjectionStoreAdapter implements AdapterInterface
 {
@@ -32,11 +31,6 @@ class TestInMemoryProjectionStoreAdapter implements AdapterInterface
     public function find(string $id, string $class): ProjectionInterface
     {
         return $this->adapter->find($id, $class);
-    }
-
-    public function findBy(string $class): Generator
-    {
-        yield $this->adapter->findBy($class);
     }
 
     public function has(string $id, string $class): bool

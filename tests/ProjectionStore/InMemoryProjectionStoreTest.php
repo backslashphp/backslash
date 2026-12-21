@@ -21,21 +21,6 @@ class InMemoryProjectionStoreTest extends TestCase
     }
 
     #[Test]
-    public function it_finds_projections_by_class(): void
-    {
-        $store = new ProjectionStore(new InMemoryProjectionStoreAdapter());
-
-        $this->assertCount(0, iterator_to_array($store->getAdapter()->findBy(TestFooProjection::class)));
-
-        $store->store(new TestFooProjection('123'));
-        $store->store(new TestFooProjection('234'));
-        $store->store(new TestFooProjection('345'));
-        $store->commit();
-
-        $this->assertCount(3, iterator_to_array($store->getAdapter()->findBy(TestFooProjection::class)));
-    }
-
-    #[Test]
     public function it_purges_projections_by_class(): void
     {
         $store = new ProjectionStore(new InMemoryProjectionStoreAdapter());

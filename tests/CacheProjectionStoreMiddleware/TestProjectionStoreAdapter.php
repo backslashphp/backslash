@@ -8,7 +8,6 @@ use Backslash\Projection\ProjectionInterface;
 use Backslash\ProjectionStore\AdapterInterface;
 use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
 use Backslash\ProjectionStore\UnitOfWork;
-use Generator;
 
 class TestProjectionStoreAdapter implements AdapterInterface
 {
@@ -35,12 +34,6 @@ class TestProjectionStoreAdapter implements AdapterInterface
     {
         $this->hits++;
         return $this->adapter->find($id, $class);
-    }
-
-    public function findBy(string $class): Generator
-    {
-        $this->hits++;
-        yield $this->adapter->findBy($class);
     }
 
     public function has(string $id, string $class): bool

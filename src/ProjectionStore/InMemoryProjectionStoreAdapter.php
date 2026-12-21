@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Backslash\ProjectionStore;
 
 use Backslash\Projection\ProjectionInterface;
-use Generator;
 
 final class InMemoryProjectionStoreAdapter implements AdapterInterface
 {
@@ -18,14 +17,6 @@ final class InMemoryProjectionStoreAdapter implements AdapterInterface
             throw ProjectionNotFoundException::forProjection($id, $class);
         }
         return $projection;
-    }
-
-    public function findBy(string $class): Generator
-    {
-        $projections = $this->projections[$class] ?? [];
-        foreach ($projections as $projection) {
-            yield $projection;
-        }
     }
 
     public function has(string $id, string $class): bool

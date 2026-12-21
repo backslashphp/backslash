@@ -9,7 +9,6 @@ use Backslash\Projection\ProjectionInterface;
 use Backslash\ProjectionStore\AdapterInterface;
 use Backslash\ProjectionStore\ProjectionNotFoundException;
 use Backslash\ProjectionStore\UnitOfWork;
-use Generator;
 use PDO;
 use Pdo\Sqlite;
 
@@ -49,29 +48,6 @@ final class SqliteProjectionStoreAdapter implements AdapterInterface
         $projection = $this->serializer->deserialize(is_resource($payload) ? stream_get_contents($payload) : $payload);
 
         return $projection;
-    }
-
-    public function findBy(string $class): Generator
-    {
-        $sql = 'select projection_payload from projection_store where projection_class = :projectionClass';
-        $query = $this->pdo->prepare($sql);
-        $success = $query->execute(
-            [
-                ':projectionClass' => $class,
-            ],
-        );
-        if (!$success) {
-            throw ProjectionStoreQueryException::forStatement(sprintf('list projections of class %s', $class), $query);
-        }
-
-        $projectionPayload = $this;
-        $query->bindColumn(1, $projectionPayload, PDO::PARAM_LOB);
-
-        while ($query->fetch(PDO::FETCH_BOUND)) {
-            $payload = is_resource($projectionPayload) ? stream_get_contents($projectionPayload) : $projectionPayload;
-            $projection = $this->serializer->deserialize($payload);
-            yield $projection;
-        }
     }
 
     public function has(string $id, string $class): bool
