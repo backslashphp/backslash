@@ -138,8 +138,12 @@ EventBus.publish() → EventHandlers (Projectors)
 
 #### Inspection
 
-**`EventStoreReductionInspection/`** - Event store analysis
-**`StreamPublishingInspection/`** - Event publishing analysis
+Both inspections go through `EventStore::inspect()`, by pages.
+
+**`EventStoreReductionInspection/`** - Reduces the events of a reducer's selection to a final value
+**`EventPublishingInspection/`** - `EventPublishingInspector` publishes again the events of a selection, one at a
+time and without their position, to rebuild projections; its callbacks receive the `SequencedEvent`, to keep a
+checkpoint
 
 ## Core Concepts
 
