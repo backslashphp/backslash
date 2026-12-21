@@ -6,6 +6,7 @@ namespace Backslash\EventStore;
 
 use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvents;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -25,6 +26,14 @@ interface AdapterInterface
      * transactional event store, they include the events appended in the transaction.
      */
     public function readForDecision(NoEvents|AllEvents|Query $selection, ?int $onlyLatest = null): DecisionRead;
+
+    /**
+     * Reads committed events, each with its position. NoEvents reads nothing.
+     *
+     * A forward read returns the events after $options->afterSequence, in order. A backwards read starts from the end,
+     * most recent first. Either returns at most $options->limit events.
+     */
+    public function fetch(NoEvents|AllEvents|Query $selection, ReadOptions $options): SequencedEvents;
 
     /**
      * Appends the events if the condition holds, atomically.

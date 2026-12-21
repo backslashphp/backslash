@@ -8,6 +8,7 @@ use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvent;
 use Backslash\Event\PendingEvents;
 use Backslash\Event\SequencedEvent;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -49,6 +50,25 @@ final class InMemoryEventStoreAdapter implements AdapterInterface
             new PendingEvents(...array_map(fn (SequencedEvent $event): PendingEvent => $event->withoutPosition(), $events)),
             $this->head(),
         );
+    }
+
+    public function fetch(NoEvents|AllEvents|Query $selection, ReadOptions $options): SequencedEvents
+    {
+        if ($selection instanceof NoEvents) {
+            return new SequencedEvents();
+        }
+
+        $events = $this->select($selection);
+        if ($options->backwards) {
+            $events = array_reverse($events);
+        } else {
+            $events = array_filter(
+                $events,
+                fn (SequencedEvent $event): bool => $event->position->isAfter($options->afterSequence),
+            );
+        }
+
+        return new SequencedEvents(...array_slice($events, 0, $options->limit));
     }
 
     public function append(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): PendingEvents

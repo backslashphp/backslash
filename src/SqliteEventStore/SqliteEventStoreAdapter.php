@@ -7,6 +7,8 @@ namespace Backslash\SqliteEventStore;
 use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvent;
 use Backslash\Event\PendingEvents;
+use Backslash\Event\SequencedEvent;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventNameMapper\EventNameMapperInterface;
 use Backslash\EventStore\AdapterInterface;
 use Backslash\EventStore\AppendCondition;
@@ -15,6 +17,7 @@ use Backslash\EventStore\DecisionRead;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\EventStore\ReadOptions;
 use Backslash\EventStore\SequencePosition;
 use Backslash\Serializer\SerializerInterface;
 use DateTimeImmutable;
@@ -97,6 +100,34 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         }
 
         return new DecisionRead(new PendingEvents(...$pendingEvents), new SequencePosition($head));
+    }
+
+    public function fetch(NoEvents|AllEvents|Query $selection, ReadOptions $options): SequencedEvents
+    {
+        if ($selection instanceof NoEvents) {
+            return new SequencedEvents();
+        }
+
+        $where = new QueryToWhereClause($selection, $this->eventNameMapper);
+        $stmt = $this->pdo->prepare(sprintf(
+            'SELECT * FROM `event_store` WHERE `event_store`.`sequence` > ? AND (%s) ORDER BY `event_store`.`sequence` %s%s',
+            $where->getStatement(),
+            $options->backwards ? 'DESC' : 'ASC',
+            $options->limit !== null ? sprintf(' LIMIT %d', $options->limit) : '',
+        ));
+        $stmt->execute([$options->afterSequence->value, ...$where->getValues()]);
+
+        $sequencedEvents = [];
+        while ($row = $stmt->fetch()) {
+            $pendingEvent = $this->buildPendingEvent($row);
+            $sequencedEvents[] = new SequencedEvent(
+                $pendingEvent->event,
+                $pendingEvent->metadata,
+                $pendingEvent->time,
+                new SequencePosition((int) $row['sequence']),
+            );
+        }
+        return new SequencedEvents(...$sequencedEvents);
     }
 
     public function append(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): PendingEvents

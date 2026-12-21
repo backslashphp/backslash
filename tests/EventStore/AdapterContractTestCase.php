@@ -9,6 +9,8 @@ use Backslash\Event\Metadata;
 use Backslash\Event\NewEvent;
 use Backslash\Event\NewEvents;
 use Backslash\Event\PendingEvent;
+use Backslash\Event\SequencedEvent;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\EventClass;
 use Backslash\EventStore\Query\Identifier;
@@ -29,8 +31,6 @@ use PHPUnit\Framework\TestCase;
 abstract class AdapterContractTestCase extends TestCase
 {
     protected AdapterInterface $adapter;
-
-    abstract protected function createAdapter(): AdapterInterface;
 
     protected function setUp(): void
     {
@@ -366,11 +366,141 @@ abstract class AdapterContractTestCase extends TestCase
         $this->assertEquals(new SequencePosition(0), $this->adapter->readForDecision(new AllEvents())->head);
     }
 
+    #[Test]
+    public function a_fetch_of_no_events_reads_nothing(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+
+        $this->assertTrue($this->adapter->fetch(new NoEvents(), ReadOptions::forward())->isEmpty());
+    }
+
+    #[Test]
+    public function a_fetch_returns_events_in_order_with_their_positions(): void
+    {
+        $time = new DateTimeImmutable('2026-01-02T03:04:05.123456+00:00');
+        $metadata = new Metadata()->with('tenantId', 'acme');
+        $this->adapter->append(
+            new NewEvents(
+                new NewEvent(new StudentRegisteredEvent('1', 'John'), $metadata),
+                new NewEvent(new CourseCreatedEvent('A', 'FR101', 'French 101'), new Metadata()),
+            ),
+            $time,
+            new AppendCondition(new NoEvents()),
+        );
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
+
+        $events = $this->adapter->fetch(new AllEvents(), ReadOptions::forward());
+
+        $this->assertEquals([1, 2, 3], $this->positions($events));
+        $this->assertEquals(new StudentRegisteredEvent('1', 'John'), $events->first()->event);
+        $this->assertEquals($metadata, $events->first()->metadata);
+        $this->assertEquals($time, $events->first()->time);
+        $this->assertEquals(new StudentNameChangedEvent('1', 'John', 'James'), $events->last()->event);
+    }
+
+    #[Test]
+    public function a_fetch_filters_with_the_query(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+        $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
+
+        $events = $this->adapter->fetch(new Query(Identifier::is('studentId', '1')), ReadOptions::forward());
+
+        $this->assertEquals([1, 3], $this->positions($events));
+    }
+
+    #[Test]
+    public function a_forward_fetch_reads_after_an_exclusive_position(): void
+    {
+        $this->appendStudents(5);
+
+        $events = $this->adapter->fetch(new AllEvents(), ReadOptions::forward(new SequencePosition(2)));
+
+        $this->assertEquals([3, 4, 5], $this->positions($events));
+    }
+
+    #[Test]
+    public function a_forward_fetch_reads_at_most_the_limit(): void
+    {
+        $this->appendStudents(5);
+
+        $events = $this->adapter->fetch(new AllEvents(), ReadOptions::forward(new SequencePosition(1), limit: 2));
+
+        $this->assertEquals([2, 3], $this->positions($events));
+    }
+
+    #[Test]
+    public function forward_fetches_read_every_event_by_pages(): void
+    {
+        $this->appendStudents(7);
+
+        $positions = [];
+        $after = new SequencePosition(0);
+        do {
+            $events = $this->adapter->fetch(new AllEvents(), ReadOptions::forward($after, limit: 3));
+            $positions = [...$positions, ...$this->positions($events)];
+            $after = $events->last()?->position ?? $after;
+        } while (count($events) === 3);
+
+        $this->assertEquals([1, 2, 3, 4, 5, 6, 7], $positions);
+    }
+
+    #[Test]
+    public function a_backwards_fetch_returns_the_most_recent_first(): void
+    {
+        $this->appendStudents(5);
+
+        $this->assertEquals([5, 4, 3, 2, 1], $this->positions($this->adapter->fetch(new AllEvents(), ReadOptions::backwards())));
+        $this->assertEquals([5, 4], $this->positions($this->adapter->fetch(new AllEvents(), ReadOptions::backwards(limit: 2))));
+    }
+
+    #[Test]
+    public function a_backwards_fetch_filters_with_the_query(): void
+    {
+        $this->append(new StudentRegisteredEvent('1', 'John'));
+        $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
+        $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
+
+        $events = $this->adapter->fetch(
+            new Query(EventClass::in(StudentRegisteredEvent::class, StudentNameChangedEvent::class)),
+            ReadOptions::backwards(limit: 1),
+        );
+
+        $this->assertEquals([2], $this->positions($events));
+    }
+
+    #[Test]
+    public function positions_continue_after_a_purge(): void
+    {
+        $this->appendStudents(2);
+
+        $this->adapter->purge();
+        $this->append(new StudentRegisteredEvent('3', 'Student 3'));
+
+        $this->assertEquals([3], $this->positions($this->adapter->fetch(new AllEvents(), ReadOptions::forward())));
+    }
+
+    abstract protected function createAdapter(): AdapterInterface;
+
     protected function append(
         EventInterface $event,
         AppendCondition $condition = new AppendCondition(new NoEvents()),
         Metadata $metadata = new Metadata(),
     ): void {
         $this->adapter->append(new NewEvents(new NewEvent($event, $metadata)), new DateTimeImmutable(), $condition);
+    }
+
+    protected function appendStudents(int $count): void
+    {
+        foreach (range(1, $count) as $i) {
+            $this->append(new StudentRegisteredEvent((string) $i, 'Student ' . $i));
+        }
+    }
+
+    /** @return list<int> */
+    protected function positions(SequencedEvents $events): array
+    {
+        return array_map(fn (SequencedEvent $event): int => $event->position->value, $events->events);
     }
 }
