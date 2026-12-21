@@ -93,4 +93,51 @@ application (cron job, worker, message queue, error handling).
 To go through every event of a selection, for example to rebuild projections, use `inspect()` (see
 [Rebuilding Projections](/docs/maintenance/rebuilding-projections/)).
 
+## Reducing events to a value
+
+Some values are computed from the events on demand rather than kept in a projection, for example a statistic for a
+report. A reducer goes through the events of its selection and keeps a result:
+
+```php
+use Backslash\Event\SequencedEvent;
+use Backslash\EventStore\Query\EventClass;
+use Backslash\EventStore\Query\Query;
+use Backslash\EventStoreReductionInspection\ReductionInspectorInterface;
+
+final class SubscriptionCountReducer implements ReductionInspectorInterface
+{
+    private int $count = 0;
+
+    public function getQuery(): Query
+    {
+        return new Query(EventClass::in(StudentSubscribedToCourseEvent::class));
+    }
+
+    public function inspect(SequencedEvent $event): void
+    {
+        $this->count++;
+    }
+
+    public function getResult(): int
+    {
+        return $this->count;
+    }
+
+    public function reset(): void
+    {
+        $this->count = 0;
+    }
+}
+```
+
+`EventStoreReductionInspection` resets the reducer, passes it every event of its selection with `inspect()`, then
+returns its result:
+
+```php
+use Backslash\EventStoreReductionInspection\EventStoreReductionInspection;
+
+$reduction = new EventStoreReductionInspection($eventStore);
+$subscriptions = $reduction->inspect(new SubscriptionCountReducer());
+```
+
 ---

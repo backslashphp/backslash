@@ -8,8 +8,8 @@ models from scratch by replaying the complete event history.
 
 Backslash does not provide a built-in component specifically for rebuilding projections; each application has unique
 requirements and should implement rebuilding according to its specific needs. However, Backslash provides essential
-tools that facilitate the rebuild process, such as the `Inspector` for replaying events, the `ProjectionStore` for
-managing projection lifecycle, and the `EventBus` for routing events to projectors.
+tools that facilitate the rebuild process, such as the `EventPublishingInspector` for replaying events, the
+`ProjectionStore` for managing projection lifecycle, and the `EventBus` for routing events to projectors.
 
 ## Understanding when to rebuild
 
@@ -52,32 +52,36 @@ They should not execute during rebuilds. Examples include:
 During rebuilds, register only projectors; never register processors. Processors should execute only once when events
 first occur, not during historical replays.
 
-## Understanding EventStore and Inspector
+## Understanding inspection
 
-Normal operations use the `Repository` to load models and persist changes. Rebuilding requires direct access to the
-`EventStore` and `EventBus` using the `Inspector` component.
+Normal operations use `loadModel()` and `storeChanges()`. Rebuilding goes through every committed event with
+`inspect()`, which passes the events of a selection, one at a time and in order, to an inspector.
 
-The `EventStore` provides an append-only, queryable log of all events. The `Inspector` iterates through stored events
-and publishes them to the `EventBus`:
+The `EventPublishingInspector` is an inspector that publishes each event again on an `EventBus`:
 
 ```php
-use Backslash\StreamPublishingInspection\Inspector;
+use Backslash\EventPublishingInspection\EventPublishingInspector;
 
-$inspector = new Inspector($eventBus);
+$inspector = new EventPublishingInspector($eventBus);
 $eventStore->inspect($inspector);
 ```
 
-This replays every event in the EventStore, triggering all registered event handlers as if the events were just
-published.
+This replays every event in the event store, triggering all registered event handlers as if the events were just
+published. Handlers receive the same `PendingEvent` envelopes as when the events were first published, with their
+original metadata and time: the same projectors serve both purposes. The metadata provider is not involved, since it is
+only called when a model records a new event.
+
+`inspect()` reads the event store by pages of 500 events, so memory stays bounded whatever the size of the event store.
+The page size can be changed with the `pageSize` argument.
 
 ## Filtering events during replay
 
-The `Inspector` optionally accepts a `Query` as its second constructor argument to retrieve only a subset of events from
-the EventStore. This is particularly useful when rebuilding a single projector; you can pass a query that selects only
-events relevant to that projector:
+The `EventPublishingInspector` optionally accepts a selection as its second constructor argument to replay only a
+subset of the events. This is particularly useful when rebuilding a single projector; you can pass a query that selects
+only events relevant to that projector:
 
 ```php
-use Backslash\StreamPublishingInspection\Inspector;
+use Backslash\EventPublishingInspection\EventPublishingInspector;
 use Backslash\EventStore\Query\EventClass;
 use Backslash\EventStore\Query\Query;
 
@@ -91,44 +95,76 @@ $relevantEvents = [
 // Create a query filtering for these events only
 $query = new Query(EventClass::in(...$relevantEvents));
 
-// Inspector will only replay these specific events
-$inspector = new Inspector($eventBus, $query);
+// The inspector will only replay these specific events
+$inspector = new EventPublishingInspector($eventBus, $query);
 $eventStore->inspect($inspector);
 ```
 
-The `Inspector` accepts `?Query`; without a query parameter (or passing `null`), it replays all events in the
-EventStore. When rebuilding all projections, omit the query; when rebuilding specific projections, use `EventClass::in()`
-to filter for only the necessary events.
+Without a selection, the inspector replays every event (`new AllEvents()`). When rebuilding all projections, omit the
+selection; when rebuilding specific projections, use `EventClass::in()` to filter for only the necessary events.
 
 ## Tracking rebuild progress
 
-The `Inspector` optionally accepts third and fourth constructor arguments as closures for tracking rebuild progress. The
-first closure executes before dispatching each event to the EventBus; the second executes after dispatch:
+The `EventPublishingInspector` optionally accepts `before` and `after` closures, called before and after each event is
+published. They receive the `SequencedEvent`, with its position in the event store:
 
 ```php
-$eventCount = 0;
-$totalEvents = $eventStore->count(); // Hypothetical method
+use Backslash\Event\SequencedEvent;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\ReadOptions;
 
-$beforeDispatch = function (RecordedEvent $recordedEvent) use (&$eventCount, $totalEvents) {
-    $eventCount++;
+$lastPosition = $eventStore->fetch(new AllEvents(), ReadOptions::backwards(limit: 1))->first()?->position->value ?? 0;
+
+$before = function (SequencedEvent $event) use ($lastPosition): void {
     echo sprintf(
         "Processing event %d/%d: %s\n",
-        $eventCount,
-        $totalEvents,
-        $recordedEvent->getEvent()::class
+        $event->position->value,
+        $lastPosition,
+        $event->event::class,
     );
 };
 
-$afterDispatch = function (RecordedEvent $recordedEvent) {
+$after = function (SequencedEvent $event): void {
     // Log completion, update progress bar, etc.
 };
 
-$inspector = new Inspector($eventBus, $query, $beforeDispatch, $afterDispatch);
+$inspector = new EventPublishingInspector($eventBus, $query, $before, $after);
 $eventStore->inspect($inspector);
 ```
 
 These callbacks are particularly useful for outputting progress to the console, calculating completion percentages, or
 logging rebuild metrics.
+
+## Resuming after a crash
+
+A long rebuild can be resumed where it stopped. Commit the projections regularly, and save with them the position of
+the last event they include, the checkpoint. After a crash, pass the checkpoint to `inspect()`: only the following
+events are replayed.
+
+```php
+$checkpoint = $checkpointStore->load('rebuild'); // SequencePosition, 0 at the start
+$processed = 0;
+
+$saveProgress = function (SequencePosition $position) use ($projectionStore, $checkpointStore): void {
+    $checkpointStore->save('rebuild', $position); // in the same transaction as the projections
+    $projectionStore->commit();
+};
+
+$after = function (SequencedEvent $event) use ($saveProgress, &$processed, &$checkpoint): void {
+    $checkpoint = $event->position;
+    if (++$processed % 1000 === 0) {
+        $saveProgress($checkpoint);
+    }
+};
+
+$eventStore->inspect(new EventPublishingInspector($eventBus, after: $after), after: $checkpoint);
+$saveProgress($checkpoint); // the last events
+```
+
+`after` is exclusive: pass the position of the last event already processed. The checkpoint must move with the
+projections, ideally in the same transaction; with the SQLite adapters, the checkpoint can be a projection like any
+other. A checkpoint ahead of the projections skips events on resume; a checkpoint behind them replays events on
+projections that already include them, which double counts in a projector that is not idempotent.
 
 ---
 
@@ -139,9 +175,9 @@ Rebuilding follows these steps:
 1. **Bootstrap the application** with only projectors registered; exclude all processors to prevent side effects
 2. **Delete existing projections** by calling `purge()` on the `ProjectionStore`; when rebuilding a single projection
    type, call `purgeBy(ProjectionClass::class)` instead to delete only that projection's instances
-3. **Disable stream enricher** if your application uses one; metadata enrichment must not occur during replays
-4. **Load all events chronologically** from the EventStore and publish them to the EventBus using Inspector
-5. **Commit rebuilt projections** by calling `commit()` on the ProjectionStore
+3. **Load all events chronologically** from the event store and publish them to the EventBus using the
+   `EventPublishingInspector`
+4. **Commit rebuilt projections** by calling `commit()` on the ProjectionStore
 
 The serial approach processes events sequentially, looping through all events one after the other in a single PHP
 process. Here's a complete serial rebuild implementation:
@@ -151,11 +187,10 @@ process. Here's a complete serial rebuild implementation:
 
 declare(strict_types=1);
 
-use Backslash\CommandDispatcher\DispatcherInterface;
-use Backslash\EventBus\EventBusInterface;
+use Backslash\EventBus\EventBus;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
-use Backslash\StreamPublishingInspection\Inspector;
+use Backslash\EventPublishingInspection\EventPublishingInspector;
 use Demo\UI\Projection\CourseList\CourseListProjector;
 use Demo\UI\Projection\StudentList\StudentListProjector;
 use Psr\Container\ContainerInterface;
@@ -194,7 +229,7 @@ $projectionStore->commit();
 echo "Purged existing projections\n";
 
 // Step 2: Replay all events
-$inspector = new Inspector($eventBus);
+$inspector = new EventPublishingInspector($eventBus);
 $eventStore->inspect($inspector);
 
 echo "Replayed all events\n";
@@ -206,65 +241,6 @@ echo "Rebuild complete\n";
 ```
 
 This serial approach is effective for getting started but processes events sequentially in a single PHP process.
-
-## Disabling stream enrichment
-
-If your application uses a stream enricher, disable it during rebuilds to prevent metadata enrichment. Stream enrichers
-typically add contextual information like user IDs, tenant identifiers, or correlation IDs to events as they occur.
-
-During rebuilds, you're replaying historical events that already contain their original metadata. Re-enriching them
-would:
-
-- Add incorrect contextual data from the rebuild process rather than the original context
-- Potentially modify event metadata in unintended ways
-- Cause unnecessary processing overhead
-
-Disable enrichment by not registering the enricher middleware when bootstrapping your rebuild script:
-
-```php
-// Normal application bootstrap registers enricher middleware
-$eventStore->addMiddleware(new StreamEnricherEventStoreMiddleware($enricher));
-$eventBus->addMiddleware(new StreamEnricherEventBusMiddleware($enricher));
-
-// Rebuild script omits enricher middleware entirely
-// Just use EventStore and EventBus without enricher middleware
-```
-
-Alternatively, implement methods like `enable()` and `disable()` on your stream enricher to toggle activation:
-
-```php
-class StreamEnricher implements StreamEnricherInterface
-{
-    private bool $enabled = true;
-
-    public function enable(): void
-    {
-        $this->enabled = true;
-    }
-
-    public function disable(): void
-    {
-        $this->enabled = false;
-    }
-
-    public function enrich(EventStreamInterface $stream): EventStreamInterface
-    {
-        if (!$this->enabled) {
-            return $stream;
-        }
-
-        // Enrichment logic here
-    }
-}
-
-// In rebuild script
-$enricher->disable();
-
-// After rebuild
-$enricher->enable();
-```
-
-This approach allows you to keep the enricher middleware registered while controlling when enrichment occurs.
 
 ## Implementing parallel rebuilds
 
@@ -285,9 +261,9 @@ One suggested parallel rebuild strategy involves two scripts:
 - Receives the projector class name as an argument
 - Determines which events the projector is interested in
 - Creates a query filtering for those specific events using `EventClass::in()`
-- Uses the `Inspector` with this query to replay only the relevant events
+- Uses the `EventPublishingInspector` with this query to replay only the relevant events
 - Creates a dedicated EventBus and registers only that projector
-- Instructs the EventStore to inspect using the filtered Inspector
+- Instructs the event store to inspect using this inspector
 - Commits the rebuilt projections for that projector only
 
 This approach allows each projector to process only its relevant events independently, enabling true parallel execution
@@ -304,9 +280,9 @@ there is no risk of conflicts between workers since each projector manages disti
 
 ## Filtering events for parallel rebuilds
 
-When implementing the worker script, use the `Inspector` with a query to replay only events relevant to the specific
-projector. Adding a static method to each projector that returns its subscribed events simplifies worker scripts and
-centralizes event subscription knowledge:
+When implementing the worker script, use the `EventPublishingInspector` with a query to replay only events relevant to
+the specific projector. Adding a static method to each projector that returns its subscribed events simplifies worker
+scripts and centralizes event subscription knowledge:
 
 ```php
 class CourseListProjector implements EventHandlerInterface
@@ -332,7 +308,7 @@ The worker script can then call this method to determine which events to load:
 ```php
 use Backslash\EventStore\Query\EventClass;
 use Backslash\EventStore\Query\Query;
-use Backslash\StreamPublishingInspection\Inspector;
+use Backslash\EventPublishingInspection\EventPublishingInspector;
 
 // Worker receives projector class name as argument
 $projectorClass = $argv[1]; // e.g., CourseListProjector::class
@@ -351,8 +327,8 @@ foreach ($eventClasses as $eventClass) {
     $eventBus->subscribe($eventClass, $projector);
 }
 
-// Create Inspector with the filtering query
-$inspector = new Inspector($eventBus, $query);
+// Create the inspector with the filtering query
+$inspector = new EventPublishingInspector($eventBus, $query);
 
 // Replay only the filtered events
 $eventStore->inspect($inspector);
@@ -362,7 +338,7 @@ $projectionStore->commit();
 ```
 
 This pattern ensures each worker processes only its necessary events, avoiding unnecessary event handling and improving
-rebuild performance. The `Inspector` with the query guarantees that only relevant events are replayed through the
+rebuild performance. The inspector's query guarantees that only relevant events are replayed through the
 EventBus.
 
 ---
