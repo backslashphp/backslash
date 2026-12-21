@@ -12,53 +12,43 @@ use Backslash\Projection\ProjectionInterface;
  */
 final class UnitOfWork
 {
-    /** @var ProjectionInterface[] */
-    private array $store = [];
-
-    /** @var ProjectionDescriptor[] */
-    private array $remove = [];
+    /** @var array<string, ProjectionInterface|ProjectionDescriptor> */
+    private array $changes = [];
 
     public function store(ProjectionInterface $projection): void
     {
-        $descriptor = ProjectionDescriptor::fromProjection($projection);
-        $this->store[$descriptor->key] = $projection;
-        unset($this->remove[$descriptor->key]);
+        $this->changes[ProjectionDescriptor::fromProjection($projection)->key] = $projection;
     }
 
     public function remove(string $id, string $class): void
     {
         $descriptor = new ProjectionDescriptor($id, $class);
-        $this->remove[$descriptor->key] = $descriptor;
-        unset($this->store[$descriptor->key]);
+        $this->changes[$descriptor->key] = $descriptor;
     }
 
-    /** @return ProjectionInterface[] */
+    /**
+     * Returns the projection if it was stored, its descriptor if it was removed, or null if it did not change.
+     */
+    public function getChange(string $id, string $class): ProjectionInterface|ProjectionDescriptor|null
+    {
+        return $this->changes[new ProjectionDescriptor($id, $class)->key] ?? null;
+    }
+
+    /** @return list<ProjectionInterface> */
     public function getStored(): array
     {
-        return array_values($this->store);
+        return array_values(array_filter(
+            $this->changes,
+            fn (ProjectionInterface|ProjectionDescriptor $change): bool => $change instanceof ProjectionInterface,
+        ));
     }
 
-    public function getOneStored(string $id, string $class): ?ProjectionInterface
-    {
-        $descriptor = new ProjectionDescriptor($id, $class);
-        return $this->store[$descriptor->key] ?? null;
-    }
-
-    /** @return ProjectionDescriptor[] */
+    /** @return list<ProjectionDescriptor> */
     public function getRemoved(): array
     {
-        return array_values($this->remove);
-    }
-
-    public function hasStored(string $id, string $class): bool
-    {
-        $descriptor = new ProjectionDescriptor($id, $class);
-        return isset($this->store[$descriptor->key]);
-    }
-
-    public function hasRemoved(string $id, string $class): bool
-    {
-        $descriptor = new ProjectionDescriptor($id, $class);
-        return isset($this->remove[$descriptor->key]);
+        return array_values(array_filter(
+            $this->changes,
+            fn (ProjectionInterface|ProjectionDescriptor $change): bool => $change instanceof ProjectionDescriptor,
+        ));
     }
 }

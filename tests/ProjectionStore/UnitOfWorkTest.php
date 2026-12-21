@@ -19,12 +19,13 @@ class UnitOfWorkTest extends TestCase
 
         $unit->store(new TestFooProjection('123'));
         $this->assertCount(1, $unit->getStored());
-        $this->assertNotNull($unit->getOneStored('123', TestFooProjection::class));
+        $this->assertInstanceOf(TestFooProjection::class, $unit->getChange('123', TestFooProjection::class));
         $this->assertEmpty($unit->getRemoved());
 
         $unit->remove('123', TestFooProjection::class);
         $this->assertEmpty($unit->getStored());
-        $this->assertNull($unit->getOneStored('123', TestFooProjection::class));
+        $this->assertInstanceOf(ProjectionDescriptor::class, $unit->getChange('123', TestFooProjection::class));
+        $this->assertNull($unit->getChange('456', TestFooProjection::class));
         $this->assertCount(1, $unit->getRemoved());
 
         $unit->remove('123', TestFooProjection::class);

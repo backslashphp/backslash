@@ -31,10 +31,11 @@ final class TransactionalStore implements ProjectionStoreInterface
 
     public function find(string $id, string $class): ProjectionInterface
     {
-        if ($this->unit->hasStored($id, $class)) {
-            return $this->unit->getOneStored($id, $class);
+        $change = $this->unit->getChange($id, $class);
+        if ($change instanceof ProjectionInterface) {
+            return $change;
         }
-        if ($this->unit->hasRemoved($id, $class)) {
+        if ($change instanceof ProjectionDescriptor) {
             throw ProjectionNotFoundException::forProjection($id, $class);
         }
         return $this->adapter->find($id, $class);
@@ -42,13 +43,12 @@ final class TransactionalStore implements ProjectionStoreInterface
 
     public function has(string $id, string $class): bool
     {
-        if ($this->unit->hasStored($id, $class)) {
-            return true;
-        }
-        if ($this->unit->hasRemoved($id, $class)) {
-            return false;
-        }
-        return $this->adapter->has($id, $class);
+        $change = $this->unit->getChange($id, $class);
+        return match (true) {
+            $change instanceof ProjectionInterface => true,
+            $change instanceof ProjectionDescriptor => false,
+            default => $this->adapter->has($id, $class),
+        };
     }
 
     public function store(ProjectionInterface $projection): void

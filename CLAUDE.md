@@ -748,7 +748,7 @@ Ability to build multiple specialized read models from the same event stream.
   say it all, with `@throws` for every exception. An implementation does not repeat the docblock of its interface.
   `@param`/`@return` only explain something or give a type PHP cannot express (`class-string<T>`, `list<...>`).
   `@internal` stands alone, after the description. English, full sentences, lines of 120 characters at most
-- **Checks**: `vendor/bin/phpunit`, `vendor/bin/psalm` (2 known errors in `TransactionalStore`),
+- **Checks**: `vendor/bin/phpunit`, `vendor/bin/psalm` (no errors),
   `vendor/bin/phpcs`, and `PHP_CS_FIXER_IGNORE_ENV=1 vendor/bin/php-cs-fixer fix`
 - **Docs** (`docs/content`): describe the current version as if it had always existed, without migration notes
 
