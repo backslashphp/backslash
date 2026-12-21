@@ -32,11 +32,21 @@ final readonly class ReadOptions
         $this->backwards = $backwards;
     }
 
+    /**
+     * Reads in order, after a position, or from the start without one.
+     *
+     * @throws InvalidArgumentException If the limit is lower than 1.
+     */
     public static function forward(?SequencePosition $afterSequence = null, ?int $limit = null): self
     {
         return new self($afterSequence ?? new SequencePosition(0), $limit, false);
     }
 
+    /**
+     * Reads from the end, most recent first.
+     *
+     * @throws InvalidArgumentException If the limit is lower than 1.
+     */
     public static function backwards(?int $limit = null): self
     {
         return new self(new SequencePosition(0), $limit, true);

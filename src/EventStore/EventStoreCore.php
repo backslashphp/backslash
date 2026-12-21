@@ -17,7 +17,9 @@ use Psr\Clock\ClockInterface;
 use WeakMap;
 
 /**
- * @internal The last link of the middleware chain of EventStore, where the logic of the event store lives.
+ * The last link of the event store's middleware chain, where the logic of the event store lives.
+ *
+ * @internal
  */
 final class EventStoreCore implements EventStoreInterface
 {

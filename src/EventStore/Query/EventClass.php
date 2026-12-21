@@ -6,6 +6,9 @@ namespace Backslash\EventStore\Query;
 
 use Backslash\Event\EventInterface;
 
+/**
+ * A query filter matching the events of any of its classes. The class must match exactly: subclasses do not match.
+ */
 final readonly class EventClass
 {
     /** @var list<class-string<EventInterface>> */

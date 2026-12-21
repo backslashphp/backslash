@@ -14,6 +14,9 @@ final readonly class SequencePosition
 {
     public int $value;
 
+    /**
+     * @throws InvalidArgumentException If the value is negative.
+     */
     public function __construct(int $value)
     {
         if ($value < 0) {

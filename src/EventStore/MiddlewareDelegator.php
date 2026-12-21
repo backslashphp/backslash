@@ -11,7 +11,9 @@ use Backslash\EventStore\Query\Query;
 use Backslash\Model\ModelInterface;
 
 /**
- * @internal Wires a middleware to the next link of the chain.
+ * A link of the event store's middleware chain: passes each call to its middleware, with the next link.
+ *
+ * @internal
  */
 final class MiddlewareDelegator implements EventStoreInterface
 {

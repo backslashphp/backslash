@@ -15,11 +15,17 @@ final readonly class Query
     /** @var non-empty-list<QueryItem> */
     public array $items;
 
+    /**
+     * Creates a query with a first item, made of the given filters combined with AND.
+     */
     public function __construct(EventClass|Identifier|Metadata $filter, EventClass|Identifier|Metadata ...$filters)
     {
         $this->items = [new QueryItem($filter, ...$filters)];
     }
 
+    /**
+     * Returns a copy with another item, made of the given filters combined with AND.
+     */
     #[NoDiscard]
     public function or(EventClass|Identifier|Metadata $filter, EventClass|Identifier|Metadata ...$filters): self
     {

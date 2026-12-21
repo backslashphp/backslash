@@ -14,7 +14,13 @@ use Backslash\EventStore\Query\Query;
  */
 interface InspectorInterface
 {
+    /**
+     * Returns the selection of the events to inspect.
+     */
     public function getQuery(): NoEvents|AllEvents|Query;
 
+    /**
+     * Receives the next event of the selection.
+     */
     public function inspect(SequencedEvent $event): void;
 }

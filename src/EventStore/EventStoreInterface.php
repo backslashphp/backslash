@@ -11,6 +11,10 @@ use Backslash\EventStore\Query\Query;
 use Backslash\Model\ModelInterface;
 use InvalidArgumentException;
 
+/**
+ * Loads models for a decision, stores their changes and reads committed events. Applications depend on this interface,
+ * implemented by the EventStore facade.
+ */
 interface EventStoreInterface
 {
     /**

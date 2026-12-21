@@ -39,6 +39,10 @@ final readonly class QueryItem
         $this->metadata = $metadata;
     }
 
+    /**
+     * Returns a copy with another filter, combined with AND. The classes of a new EventClass filter join those of the
+     * item, combined with OR.
+     */
     #[NoDiscard]
     public function with(EventClass|Identifier|Metadata $filter): self
     {

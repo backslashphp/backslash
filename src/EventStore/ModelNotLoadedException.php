@@ -6,6 +6,9 @@ namespace Backslash\EventStore;
 
 use LogicException;
 
+/**
+ * storeChanges() received a model that was not loaded through the event store, or whose changes were already stored.
+ */
 final class ModelNotLoadedException extends LogicException
 {
     public static function forModel(object $model): self

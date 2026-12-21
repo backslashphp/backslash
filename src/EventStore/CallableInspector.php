@@ -9,6 +9,9 @@ use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
 
+/**
+ * An inspector that passes each event of its selection to a callable, for a one-off inspection without a class.
+ */
 final class CallableInspector implements InspectorInterface
 {
     /** @var callable(SequencedEvent): void */
