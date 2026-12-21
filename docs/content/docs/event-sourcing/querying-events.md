@@ -3,19 +3,19 @@ title: "Querying Events"
 weight: 5
 ---
 
-Queries define which events should be loaded from the EventStore. They act as dynamic consistency boundaries, allowing
+Queries define which events should be loaded from the `EventStore`. They act as dynamic consistency boundaries, allowing
 you to load exactly the events needed to make a specific decision. The boundaries are determined at runtime based on the
 operation being performed, not predefined at design time.
 
-Queries also play a crucial role in optimistic concurrency control. Before appending new events, the query is
-re-executed to verify that no other process has added events to the stream in the meantime.
+Queries also play a crucial role in optimistic concurrency control. When a model's changes are stored, the append fails
+if an event matching the query was stored after the model was loaded.
 
 ## Understanding queries
 
-Queries are built with the `Query` class and describe which events to fetch based on event class and identifiers. This
-follows the [Dynamic Consistency Boundary](https://dcb.events/specification/#query) specification: a `Query` is a set of
-items combined with **OR**, and within a single item, event classes are combined with **OR** while identifiers are
-combined with **AND**.
+Queries are built with the `Query` class and describe which events to fetch based on event class, identifiers and
+metadata. This follows the [Dynamic Consistency Boundary](https://dcb.events/specification/#query) specification: a `Query` is a set of
+items combined with **OR**, and within a single item, event classes are combined with **OR** while identifiers and metadata
+are combined with **AND**.
 
 Here are some basic query examples:
 
@@ -32,8 +32,8 @@ new Query(
     Identifier::is('studentId', 'student-123'),
 )
 
-// Load every event: pass null instead of a Query to fetch()/loadModel()
-null
+// Load events carrying a specific metadata value
+new Query(Metadata::is('tenantId', 'tenant-A'))
 ```
 
 The demo includes a static method on each Model to build its query. This is a convenient convention but not required by
@@ -56,11 +56,10 @@ public static function buildQuery(string $courseId): Query
 
 This query loads events related to a single course's capacity.
 
-## Building queries with EventClass and Identifier
+## Building queries with EventClass, Identifier and Metadata
 
 The `Query` constructor builds the first item; every filter passed to it applies to that same item. A `Query` always
-has at least one item, there is no "match everything" `Query`. To load every event, pass `null` instead of a `Query`
-to `fetch()`, `append()`, or `Repository::loadModel()`.
+has at least one item.
 
 **EventClass filters:**
 
@@ -71,9 +70,25 @@ to `fetch()`, `append()`, or `Repository::loadModel()`.
 - `Identifier::is('key', 'value')` - Exact identifier match
 - Multiple identifiers passed to the same constructor/`->or(...)` call are combined with AND
 
+**Metadata filters:**
+
+- `Metadata::is('key', 'value')` - Exact match on the metadata the event was stored with (see
+  [Providing Metadata](/docs/customization/providing-metadata/))
+- `Backslash\EventStore\Query\Metadata` shares its short name with `Backslash\Event\Metadata`: alias one of them
+  when a file needs both
+
 **Combining items:**
 
 - `->or(...)` - Adds another item to the query; an event matching any item is loaded
+
+## Selecting every event, or none
+
+Everywhere a query is expected, two other selections are accepted:
+
+- `new AllEvents()` selects every event in the event store. A model loaded with it sees every event, and its changes
+  are refused if any event was stored since it was loaded.
+- `new NoEvents()` selects nothing. A model loaded with it starts empty, and its changes are always appended, without
+  concurrency check. Use it for a decision that depends on no past event, such as recording an import.
 
 ## Building multi-entity queries
 

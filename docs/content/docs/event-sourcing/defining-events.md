@@ -100,6 +100,9 @@ readonly class CourseDefinedEvent implements EventInterface
 Different events need different identifiers depending on which entities participated in the action and which consistency
 boundaries they support.
 
+Identifier values are strings, or lists of strings when an event concerns several entities of the same kind. Queries
+compare them exactly.
+
 ## Serializing events
 
 Backslash provides `ToArrayTrait` that uses reflection to automatically implement `toArray()` and `fromArray()`. All
