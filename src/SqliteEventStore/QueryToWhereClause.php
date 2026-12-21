@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Backslash\SqliteEventStore;
 
 use Backslash\EventNameMapper\EventNameMapperInterface;
+use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\Query;
 
+/**
+ * Translates a selection into a SQL condition on the `event_store` table. NoEvents never reaches SQL: the adapter
+ * handles it without a query.
+ */
 final class QueryToWhereClause
 {
-    private ?Query $query;
+    private AllEvents|Query $selection;
 
     private EventNameMapperInterface $eventNameMapper;
 
@@ -20,10 +25,10 @@ final class QueryToWhereClause
     private bool $resolved = false;
 
     public function __construct(
-        ?Query $query,
+        AllEvents|Query $selection,
         EventNameMapperInterface $eventNameMapper,
     ) {
-        $this->query = $query;
+        $this->selection = $selection;
         $this->eventNameMapper = $eventNameMapper;
     }
 
@@ -47,13 +52,13 @@ final class QueryToWhereClause
     {
         $this->resolved = true;
 
-        if ($this->query === null) {
+        if ($this->selection instanceof AllEvents) {
             $this->statement = '1=1';
             return;
         }
 
         $itemStatements = [];
-        foreach ($this->query->items as $item) {
+        foreach ($this->selection->items as $item) {
             $conditions = [];
 
             if (count($item->eventClasses)) {

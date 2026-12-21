@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Backslash\SqliteEventStore;
 
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\NewEvents;
+use Backslash\Event\PendingEvent;
+use Backslash\Event\PendingEvents;
 use Backslash\EventNameMapper\EventNameMapperInterface;
 use Backslash\EventStore\AdapterInterface;
+use Backslash\EventStore\AppendCondition;
 use Backslash\EventStore\ConcurrencyException;
-use Backslash\EventStore\InspectorInterface;
-use Backslash\EventStore\Query\Query;
-use Backslash\EventStore\StoredRecordedEventStream;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\Serializer\SerializerInterface;
 use DateTimeImmutable;
 use Pdo\Sqlite;
@@ -21,8 +21,10 @@ final class SqliteEventStoreAdapter implements AdapterInterface
     /** SQLite accepts at most 32766 bound variables per statement. */
     private const MAX_VARIABLES = 32000;
 
+    private const TIME_FORMAT = 'Y-m-d\TH:i:s.uP';
+
     private const CREATE_STATEMENTS = [
-        'CREATE TABLE IF NOT EXISTS `event_store` (`sequence` INTEGER PRIMARY KEY AUTOINCREMENT, `event_uid` TEXT NOT NULL, `event_name` TEXT NOT NULL, `event_payload` TEXT NOT NULL, `event_metadata` TEXT NOT NULL, `event_time` TEXT NOT NULL, UNIQUE(`event_uid`))',
+        'CREATE TABLE IF NOT EXISTS `event_store` (`sequence` INTEGER PRIMARY KEY AUTOINCREMENT, `event_name` TEXT NOT NULL, `event_payload` TEXT NOT NULL, `event_metadata` TEXT NOT NULL, `event_time` TEXT NOT NULL)',
         'CREATE INDEX IF NOT EXISTS `event_store_event_name_idx` ON `event_store` (`event_name`)',
         'CREATE INDEX IF NOT EXISTS `event_store_event_time_idx` ON `event_store` (`event_time`)',
         'CREATE TABLE IF NOT EXISTS `event_store_identifiers` (`sequence` INTEGER NOT NULL REFERENCES `event_store`(`sequence`), `name` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY (`sequence`, `name`, `value`)) WITHOUT ROWID',
@@ -39,21 +41,16 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     private SerializerInterface $metadataSerializer;
 
-    /** @var callable */
-    private $eventIdGenerator;
-
     public function __construct(
         Sqlite $pdo,
         EventNameMapperInterface $eventNameMapper,
         SerializerInterface $eventSerializer,
         SerializerInterface $metadataSerializer,
-        callable $eventIdGenerator,
     ) {
         $this->pdo = $pdo;
         $this->eventNameMapper = $eventNameMapper;
         $this->eventSerializer = $eventSerializer;
         $this->metadataSerializer = $metadataSerializer;
-        $this->eventIdGenerator = $eventIdGenerator;
     }
 
     public function setupDatabase(): void
@@ -63,60 +60,34 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         }
     }
 
-    public function fetch(?Query $query, int $fromSequence = 0): StoredRecordedEventStream
+    public function append(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): PendingEvents
     {
-        $whereClause = new QueryToWhereClause($query, $this->eventNameMapper);
-        $stmt = $this->pdo->prepare($this->buildSelectStatement($fromSequence, $whereClause));
-        $stmt->execute($whereClause->getValues());
-
-        $recordedEvents = [];
-        $highestSequence = 0;
-        while ($row = $stmt->fetch()) {
-            $recordedEvents[] = $this->buildEventFromRow($row);
-            $highestSequence = (int) $row['sequence'];
+        if ($events->isEmpty()) {
+            return new PendingEvents();
         }
 
-        $stream = new StoredRecordedEventStream(...$recordedEvents);
-        return $stream->withHighestSequence($highestSequence);
-    }
-
-    public function append(RecordedEventStream $stream, ?Query $concurrencyCheck, ?int $expectedSequence): void
-    {
-        if (!count($stream)) {
-            return;
-        }
-
-        [$eventStatement, $identifierRows, $metadataRows] = $this->buildEventInsert(
-            $stream,
-            $concurrencyCheck,
-            $expectedSequence,
-        );
+        [$eventStatement, $identifierRows, $metadataRows] = $this->buildEventInsert($events, $time, $condition);
 
         if ($this->execute($eventStatement) === 0) {
-            throw new ConcurrencyException();
+            throw ConcurrencyException::forCondition($condition);
         }
 
         // SQLite writes one transaction at a time, so the sequences of the batch are consecutive
         // and end with the last inserted id.
         $lastInsertId = (int) $this->pdo->lastInsertId();
-        $sequences = range($lastInsertId - count($stream) + 1, $lastInsertId);
+        $sequences = range($lastInsertId - count($events) + 1, $lastInsertId);
 
         foreach (['event_store_identifiers' => $identifierRows, 'event_store_metadata' => $metadataRows] as $tableName => $rows) {
             foreach ($this->buildChildInserts($tableName, $rows, $sequences) as $statement) {
                 $this->execute($statement);
             }
         }
-    }
 
-    public function inspect(InspectorInterface $inspector): void
-    {
-        $whereClause = new QueryToWhereClause($inspector->getQuery(), $this->eventNameMapper);
-        $stmt = $this->pdo->prepare($this->buildSelectStatement(0, $whereClause));
-        $stmt->execute($whereClause->getValues());
-
-        while ($row = $stmt->fetch()) {
-            $inspector->inspect($this->buildEventFromRow($row));
+        $pendingEvents = [];
+        foreach ($events as $newEvent) {
+            $pendingEvents[] = new PendingEvent($newEvent->event, $newEvent->metadata, $time);
         }
+        return new PendingEvents(...$pendingEvents);
     }
 
     public function purge(): void
@@ -126,60 +97,54 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         $this->pdo->exec('DELETE FROM `event_store`');
     }
 
-    private function buildSelectStatement(int $fromSequence, QueryToWhereClause $where): string
-    {
-        return sprintf(
-            'SELECT `event_store`.* FROM `event_store` WHERE `event_store`.`sequence` >= %d AND %s ORDER BY `event_store`.`sequence` ASC',
-            $fromSequence,
-            $where->getStatement(),
-        );
-    }
-
     /**
      * @return array{0: array{0: string, 1: array}, 1: array, 2: array} The conditional event insert with its values,
      *                                                                  then the identifier rows and the metadata rows, each as [event index, name, value].
      */
-    private function buildEventInsert(
-        RecordedEventStream $stream,
-        ?Query $concurrencyCheck,
-        ?int $expectedSequence,
-    ): array {
+    private function buildEventInsert(NewEvents $events, DateTimeImmutable $time, AppendCondition $condition): array
+    {
         $values = [];
-        $unionSelects = [];
+        $rows = [];
         $identifierRows = [];
         $metadataRows = [];
 
-        /** @var RecordedEvent $recordedEvent */
-        foreach ($stream as $index => $recordedEvent) {
-            $unionSelects[] = sprintf('SELECT %d `union_index`, ? `col1`, ? `col2`, ? `col3`, ? `col4`, ? `col5`', $index);
+        foreach ($events as $index => $newEvent) {
+            $rows[] = '(?, ?, ?, ?, ?)';
             array_push(
                 $values,
-                ($this->eventIdGenerator)(),
-                $this->eventNameMapper->toName($recordedEvent->getEvent()::class),
-                $this->eventSerializer->serialize($recordedEvent->getEvent()),
-                $this->metadataSerializer->serialize($recordedEvent->getMetadata()),
-                $recordedEvent->getRecordTime()->format('Y-m-d\TH:i:s.uP'),
+                $index,
+                $this->eventNameMapper->toName($newEvent->event::class),
+                $this->eventSerializer->serialize($newEvent->event),
+                $this->metadataSerializer->serialize($newEvent->metadata),
+                $time->format(self::TIME_FORMAT),
             );
 
-            foreach ($recordedEvent->getEvent()->getIdentifiers()->toArray() as $name => $value) {
+            foreach ($newEvent->event->getIdentifiers()->toArray() as $name => $value) {
                 foreach ((array) $value as $singleValue) {
                     $identifierRows[] = [$index, $name, $singleValue];
                 }
             }
 
-            foreach ($recordedEvent->getMetadata()->toArray() as $name => $value) {
+            foreach ($newEvent->metadata->toArray() as $name => $value) {
                 $metadataRows[] = [$index, $name, $value];
             }
         }
 
-        $concurrencyCheckWhere = new QueryToWhereClause($concurrencyCheck, $this->eventNameMapper);
-        $values = array_merge($values, $concurrencyCheckWhere->getValues());
+        $conditionStatement = '';
+        if (!$condition->failIfEventsMatch instanceof NoEvents) {
+            $where = new QueryToWhereClause($condition->failIfEventsMatch, $this->eventNameMapper);
+            $conditionStatement = sprintf(
+                ' WHERE NOT EXISTS (SELECT 1 FROM `event_store` WHERE `event_store`.`sequence` > ? AND (%s))',
+                $where->getStatement(),
+            );
+            $values = [...$values, $condition->after->value, ...$where->getValues()];
+        }
 
+        // A multi-row VALUES clause, unlike a compound SELECT, is not limited to 500 terms.
         $eventStatement = sprintf(
-            'INSERT INTO `event_store` (`event_uid`, `event_name`, `event_payload`, `event_metadata`, `event_time`) SELECT `col1`, `col2`, `col3`, `col4`, `col5` FROM (%s) `union_selects` WHERE (SELECT IFNULL(MAX(`sequence`), 0) FROM `event_store` WHERE 1=1 AND %s) %s',
-            implode(' UNION ', $unionSelects) . ' ORDER BY `union_index` ASC',
-            $concurrencyCheckWhere->getStatement(),
-            $expectedSequence !== null ? sprintf('= %d', $expectedSequence) : '>= 0',
+            'INSERT INTO `event_store` (`event_name`, `event_payload`, `event_metadata`, `event_time`) SELECT `column2`, `column3`, `column4`, `column5` FROM (VALUES %s)%s ORDER BY `column1` ASC',
+            implode(', ', $rows),
+            $conditionStatement,
         );
 
         return [[$eventStatement, $values], $identifierRows, $metadataRows];
@@ -219,17 +184,5 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         }
         $stmt->execute();
         return $stmt->rowCount();
-    }
-
-    private function buildEventFromRow(array $row): RecordedEvent
-    {
-        return RecordedEvent::create(
-            $this->eventSerializer->deserialize(
-                $row['event_payload'],
-                $row['event_name'],
-            ),
-            $this->metadataSerializer->deserialize($row['event_metadata']),
-            new DateTimeImmutable($row['event_time']),
-        );
     }
 }

@@ -9,7 +9,6 @@ use Backslash\SqliteEventStore\JsonEventSerializer;
 use Backslash\SqliteEventStore\JsonMetadataSerializer;
 use Backslash\SqliteEventStore\SqliteEventStoreAdapter;
 use Pdo\Sqlite;
-use Ramsey\Uuid\Uuid;
 
 class InMemorySqliteEventStoreFactory
 {
@@ -22,7 +21,6 @@ class InMemorySqliteEventStoreFactory
             $eventNameMapper,
             new JsonEventSerializer($eventNameMapper),
             new JsonMetadataSerializer(),
-            fn () => Uuid::uuid4()->toString(),
         );
         $adapter->setupDatabase();
         return $adapter;

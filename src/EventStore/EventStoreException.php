@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Backslash\EventStore;
 
-use Exception;
+use RuntimeException;
 
-class EventStoreException extends Exception
+class EventStoreException extends RuntimeException
 {
 }
