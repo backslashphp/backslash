@@ -26,16 +26,27 @@ trait UseCaseTestHelpersTrait
 {
     private ?UseCaseEnvironment $useCaseEnvironment = null;
 
+    /**
+     * Asserts that at least one event of the class was published.
+     */
     public static function assertPublishedEventsContain(string $eventFqcn, PublishedEvents $publishedEvents): void
     {
         self::assertThat($publishedEvents, new PublishedEventsMustContain($eventFqcn));
     }
 
+    /**
+     * Asserts that every published event is of the class.
+     */
     public static function assertPublishedEventsContainOnly(string $eventFqcn, PublishedEvents $publishedEvents): void
     {
         self::assertThat($publishedEvents, new PublishedEventsMustContainOnly($eventFqcn));
     }
 
+    /**
+     * Asserts how many events of each class were published. Classes that are not listed are not checked.
+     *
+     * @param array<class-string, int> $eventFqcnAndCount
+     */
     public static function assertPublishedEventsContainExactly(
         array $eventFqcnAndCount,
         PublishedEvents $publishedEvents,
@@ -45,6 +56,9 @@ trait UseCaseTestHelpersTrait
         }
     }
 
+    /**
+     * Asserts that no event of the class was published.
+     */
     public static function assertPublishedEventsDoNotContain(
         string $eventClass,
         PublishedEvents $publishedEvents,
@@ -52,11 +66,17 @@ trait UseCaseTestHelpersTrait
         self::assertPublishedEventsContainExactly([$eventClass => 0], $publishedEvents);
     }
 
+    /**
+     * Asserts how many events were published, whatever their class.
+     */
     public static function assertPublishedEventsCount(int $count, PublishedEvents $publishedEvents): void
     {
         self::assertThat($publishedEvents, new PublishedEventsMustCount($count));
     }
 
+    /**
+     * Asserts that at least one projection of the class was updated.
+     */
     public static function assertUpdatedProjectionsContain(
         string $projectionFqcn,
         UpdatedProjections $updatedProjections,
@@ -64,6 +84,9 @@ trait UseCaseTestHelpersTrait
         self::assertThat($updatedProjections, new UpdatedProjectionsMustContain($projectionFqcn));
     }
 
+    /**
+     * Asserts that every updated projection is of the class.
+     */
     public static function assertUpdatedProjectionsContainOnly(
         string $projectionFqcn,
         UpdatedProjections $updatedProjections,
@@ -71,6 +94,11 @@ trait UseCaseTestHelpersTrait
         self::assertThat($updatedProjections, new UpdatedProjectionsMustContainOnly($projectionFqcn));
     }
 
+    /**
+     * Asserts how many projections of each class were updated. Classes that are not listed are not checked.
+     *
+     * @param array<class-string, int> $projectionFqcnAndCount
+     */
     public static function assertUpdatedProjectionsContainExactly(
         array $projectionFqcnAndCount,
         UpdatedProjections $updatedProjections,
@@ -80,6 +108,9 @@ trait UseCaseTestHelpersTrait
         }
     }
 
+    /**
+     * Asserts that no projection of the class was updated.
+     */
     public static function assertUpdatedProjectionsDoNotContain(
         string $projectionFqcn,
         UpdatedProjections $updatedProjections,
@@ -87,6 +118,9 @@ trait UseCaseTestHelpersTrait
         self::assertUpdatedProjectionsContainExactly([$projectionFqcn => 0], $updatedProjections);
     }
 
+    /**
+     * Asserts how many projections were updated, whatever their class.
+     */
     public static function assertUpdatedProjectionsCount(int $count, UpdatedProjections $updatedProjections): void
     {
         self::assertThat($updatedProjections, new UpdatedProjectionsMustCount($count));

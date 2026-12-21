@@ -7,6 +7,12 @@ namespace Backslash\Testing\UseCase\Constraint;
 use Backslash\Testing\UseCase\UpdatedProjections;
 use PHPUnit\Framework\Constraint\Constraint;
 
+/**
+ * Updated projections are exactly the given number, whatever their class. Used by the assertions of
+ * UseCaseTestHelpersTrait.
+ *
+ * @internal
+ */
 final class UpdatedProjectionsMustCount extends Constraint
 {
     private int $count;

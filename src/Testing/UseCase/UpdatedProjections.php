@@ -7,6 +7,9 @@ namespace Backslash\Testing\UseCase;
 use Backslash\Projection\ProjectionInterface;
 use Countable;
 
+/**
+ * The projections stored in the projection store by the when() part of a use case, in the order they were stored.
+ */
 final class UpdatedProjections implements Countable
 {
     /** @var ProjectionInterface[] */
@@ -28,7 +31,11 @@ final class UpdatedProjections implements Countable
         return $this->updatedProjections;
     }
 
-    /** @return ProjectionInterface[] */
+    /**
+     * Returns the updated projections of the class. Several instances of a class can be updated by one use case.
+     *
+     * @return ProjectionInterface[]
+     */
     public function getAllOf(string $fqcn): array
     {
         return array_values(array_filter(

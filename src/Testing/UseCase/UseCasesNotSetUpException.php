@@ -6,6 +6,9 @@ namespace Backslash\Testing\UseCase;
 
 use LogicException;
 
+/**
+ * runUseCases() was called before setUpUseCases() received the application's services.
+ */
 final class UseCasesNotSetUpException extends LogicException
 {
     public static function create(): self

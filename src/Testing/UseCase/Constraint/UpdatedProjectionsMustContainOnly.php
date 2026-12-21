@@ -7,6 +7,12 @@ namespace Backslash\Testing\UseCase\Constraint;
 use Backslash\Testing\UseCase\UpdatedProjections;
 use PHPUnit\Framework\Constraint\Constraint;
 
+/**
+ * Every updated projection is of the class. True as well when nothing was updated. Used by the assertions of
+ * UseCaseTestHelpersTrait.
+ *
+ * @internal
+ */
 final class UpdatedProjectionsMustContainOnly extends Constraint
 {
     private string $projectionFqcn;

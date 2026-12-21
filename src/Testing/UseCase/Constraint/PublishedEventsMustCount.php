@@ -7,6 +7,12 @@ namespace Backslash\Testing\UseCase\Constraint;
 use Backslash\Testing\UseCase\PublishedEvents;
 use PHPUnit\Framework\Constraint\Constraint;
 
+/**
+ * Published events are exactly the given number, whatever their class. Used by the assertions of
+ * UseCaseTestHelpersTrait.
+ *
+ * @internal
+ */
 final class PublishedEventsMustCount extends Constraint
 {
     private int $count;

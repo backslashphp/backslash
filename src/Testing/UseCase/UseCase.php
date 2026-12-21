@@ -79,6 +79,9 @@ final class UseCase
     }
 
     /**
+     * Expects the when() part to throw an exception of the class. The use case fails if none is thrown. The then()
+     * assertions still run, on what was published and stored before the exception.
+     *
      * @param class-string<Exception> $exceptionClass
      */
     public function thenExpectException(string $exceptionClass): self
@@ -88,6 +91,10 @@ final class UseCase
         return $clone;
     }
 
+    /**
+     * Expects the when() part to throw an exception with exactly this message. An exception with another message is
+     * not caught: the test fails with it.
+     */
     public function thenExpectExceptionMessage(string $message): self
     {
         $clone = $this->derive();
@@ -96,7 +103,9 @@ final class UseCase
     }
 
     /**
-     * @internal Called by UseCaseTestHelpersTrait::runUseCases().
+     * Runs the use case: the given() items, then the when() items, then the assertions. Called by runUseCases().
+     *
+     * @internal
      */
     public function run(UseCaseEnvironment $environment): void
     {

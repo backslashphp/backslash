@@ -7,6 +7,12 @@ namespace Backslash\Testing\UseCase\Constraint;
 use Backslash\Testing\UseCase\PublishedEvents;
 use PHPUnit\Framework\Constraint\Constraint;
 
+/**
+ * Every published event is of the class. True as well when nothing was published. Used by the assertions of
+ * UseCaseTestHelpersTrait.
+ *
+ * @internal
+ */
 final class PublishedEventsMustContainOnly extends Constraint
 {
     private string $eventFqcn;
