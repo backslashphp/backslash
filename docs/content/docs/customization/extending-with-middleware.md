@@ -25,10 +25,9 @@ Multiple Backslash core components support middleware extension:
 
 - **Dispatcher**
 - **EventBus**
-- **EventNameResolver**
+- **EventNameMapper**
 - **EventStore**
 - **ProjectionStore**
-- **Repository**
 - **Serializer** (dependency of ProjectionStore and EventStore for serializing projections and events to text)
 
 ## CommandDispatcher middleware
@@ -73,79 +72,130 @@ $dispatcher->addMiddleware(new LoggingCommandDispatcherMiddleware($logger));
 
 ## EventStore middleware
 
-EventStore middleware wraps access to the storage adapter.
+EventStore middleware wraps every public method of the `EventStore`: loading a model, storing its changes, fetching
+committed events and inspecting them. Common use cases include transactions, logging, or scoping every selection to a
+tenant.
+
+The following example adds tenant filtering to every selection, avoiding the need to repeat this condition in every
+query throughout the application:
 
 ```php
-use Backslash\EventStore\MiddlewareInterface;
+use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\EventStoreInterface;
-use Backslash\Event\RecordedEventStream;
+use Backslash\EventStore\InspectorInterface;
+use Backslash\EventStore\MiddlewareInterface;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\EventClass;
+use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Metadata;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\EventStore\Query\QueryItem;
+use Backslash\EventStore\ReadOptions;
+use Backslash\EventStore\SequencePosition;
+use Backslash\Model\ModelInterface;
 
-class StreamEnricherEventStoreMiddleware implements MiddlewareInterface
+final class TenantScopingEventStoreMiddleware implements MiddlewareInterface
 {
-    public function __construct(
-        private StreamEnricherInterface $enricher,
-    ) {
+    private string $tenantId;
+
+    public function __construct(string $tenantId)
+    {
+        $this->tenantId = $tenantId;
     }
 
-    public function append(
-        RecordedEventStream $stream,
-        ?Query $concurrencyCheck,
-        ?int $expectedSequence,
-        EventStoreInterface $next
-    ): void {
-        $enrichedStream = $this->enricher->enrich($stream);
-        $next->append($enrichedStream, $concurrencyCheck, $expectedSequence);
+    public function loadModel(
+        string $modelClass,
+        NoEvents|AllEvents|Query $selection,
+        ?int $onlyLatest,
+        EventStoreInterface $next,
+    ): ModelInterface {
+        return $next->loadModel($modelClass, $this->scope($selection), $onlyLatest);
+    }
+
+    public function storeChanges(ModelInterface $model, EventStoreInterface $next): void
+    {
+        $next->storeChanges($model);
     }
 
     public function fetch(
-        ?Query $query,
-        int $fromSequence,
-        EventStoreInterface $next
-    ): StoredRecordedEventStream {
-        return $next->fetch($query, $fromSequence);
+        NoEvents|AllEvents|Query $selection,
+        ?ReadOptions $options,
+        EventStoreInterface $next,
+    ): SequencedEvents {
+        return $next->fetch($this->scope($selection), $options);
     }
 
-    public function inspect(InspectorInterface $inspector, EventStoreInterface $next): void
-    {
-        $next->inspect($inspector);
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after,
+        int $pageSize,
+        EventStoreInterface $next,
+    ): void {
+        $next->inspect($inspector, $after, $pageSize);
     }
 
-    public function purge(EventStoreInterface $next): void
+    private function scope(NoEvents|AllEvents|Query $selection): NoEvents|AllEvents|Query
     {
-        $next->purge();
+        $tenant = Metadata::is('tenant_id', $this->tenantId);
+        if ($selection instanceof NoEvents) {
+            return $selection;
+        }
+        if ($selection instanceof AllEvents) {
+            return new Query($tenant);
+        }
+
+        // Add the tenant filter to every item, preserving the OR between items
+        $scoped = null;
+        foreach ($selection->items as $item) {
+            $filters = [...$this->filtersOf($item), $tenant];
+            $scoped = $scoped === null ? new Query(...$filters) : $scoped->or(...$filters);
+        }
+        return $scoped;
+    }
+
+    /** @return list<EventClass|Identifier|Metadata> */
+    private function filtersOf(QueryItem $item): array
+    {
+        $filters = $item->eventClasses === [] ? [] : [EventClass::in(...$item->eventClasses)];
+        return [...$filters, ...$item->identifiers, ...$item->metadata];
     }
 }
 ```
 
+Because the selection a model is loaded with also protects its changes, the events it records must carry the tenant
+too: give them this metadata with a metadata provider (see [Providing Metadata](/docs/customization/providing-metadata/)).
+
 Register it with the EventStore:
 
 ```php
-$eventStore->addMiddleware(new StreamEnricherEventStoreMiddleware($enricher));
+$eventStore->addMiddleware(new TenantScopingEventStoreMiddleware($tenantId));
 ```
 
 ## EventBus middleware
 
-EventBus middleware wraps event publishing. Common use cases include enriching events before broadcasting them:
+EventBus middleware wraps event publishing. Common use cases include logging or measuring the published events:
 
 ```php
+use Backslash\Event\PendingEvents;
+use Backslash\EventBus\EventPublisherInterface;
 use Backslash\EventBus\MiddlewareInterface;
-use Backslash\EventBus\EventBusInterface;
-use Backslash\Event\RecordedEventStream;
 
-class StreamEnricherEventBusMiddleware implements MiddlewareInterface
+final class LoggingEventBusMiddleware implements MiddlewareInterface
 {
-    public function __construct(
-        private StreamEnricherInterface $enricher,
-    ) {
+    private LoggerInterface $logger;
+
+    public function __construct(LoggerInterface $logger)
+    {
+        $this->logger = $logger;
     }
 
-    public function publish(
-        RecordedEventStream $stream,
-        EventBusInterface $next
-    ): void {
-        $enrichedStream = $this->enricher->enrich($stream);
-        $next->publish($enrichedStream);
+    public function publish(PendingEvents $events, EventPublisherInterface $next): void
+    {
+        foreach ($events as $event) {
+            $this->logger->debug('Publishing event', ['event' => $event->event::class]);
+        }
+        $next->publish($events);
     }
 }
 ```
@@ -153,7 +203,7 @@ class StreamEnricherEventBusMiddleware implements MiddlewareInterface
 Register it with the EventBus:
 
 ```php
-$eventBus->addMiddleware(new StreamEnricherEventBusMiddleware($enricher));
+$eventBus->addMiddleware(new LoggingEventBusMiddleware($logger));
 ```
 
 ## ProjectionStore middleware
@@ -193,68 +243,6 @@ class LoggingProjectionStoreMiddleware implements MiddlewareInterface
 }
 ```
 
-## Repository middleware
-
-Repository middleware wraps model loading and changes persistence. Common use cases include modifying queries to apply
-additional conditions, such as tenant scoping in multi-tenant applications.
-
-The following example shows a middleware that adds tenant filtering to all queries, avoiding the need to repeat this
-condition in every query throughout the application:
-
-```php
-use Backslash\Repository\MiddlewareInterface;
-use Backslash\Repository\RepositoryInterface;
-use Backslash\Model\ModelInterface;
-use Backslash\EventStore\Query\EventClass;
-use Backslash\EventStore\Query\Identifier;
-use Backslash\EventStore\Query\Query;
-use Backslash\EventStore\Query\QueryItem;
-use Backslash\EventStore\Query\Metadata;
-
-class TenantScopingRepositoryMiddleware implements MiddlewareInterface
-{
-    public function __construct(
-        private string $tenantId,
-    ) {
-    }
-
-    public function loadModel(
-        string $modelClass,
-        ?Query $query,
-        RepositoryInterface $next
-    ): ModelInterface {
-        // null means "no boundary yet"; scope it down to this tenant.
-        if ($query === null) {
-            return $next->loadModel($modelClass, new Query(Metadata::is('tenant_id', $this->tenantId)));
-        }
-
-        // Otherwise, add the tenant tag to every item, preserving the OR between items
-        $items = $query->getItems();
-        $scopedQuery = new Query(...$this->scopeItem(array_shift($items)));
-        foreach ($items as $item) {
-            $scopedQuery = $scopedQuery->or(...$this->scopeItem($item));
-        }
-        return $next->loadModel($modelClass, $scopedQuery);
-    }
-
-    public function storeChanges(ModelInterface $model, RepositoryInterface $next): void
-    {
-        $next->storeChanges($model);
-    }
-
-    /** @return (EventClass|Identifier|Metadata)[] */
-    private function scopeItem(QueryItem $item): array
-    {
-        return [
-            EventClass::in(...$item->getEventClasses()),
-            ...$item->getIdentifiers(),
-            ...$item->getMetadata(),
-            Metadata::is('tenant_id', $this->tenantId),
-        ];
-    }
-}
-```
-
 ## Built-in middleware
 
 Backslash provides several ready-to-use middleware:
@@ -268,29 +256,14 @@ use Backslash\CacheProjectionStoreMiddleware\CacheProjectionStoreMiddleware;
 $projectionStore->addMiddleware(new CacheProjectionStoreMiddleware());
 ```
 
-**PdoTransactionRepositoryMiddleware** - Wraps `Repository::storeChanges()` in a PDO transaction: begins before
-`append()`, commits after `publish()` succeeds, rolls back if it fails:
+**SqliteTransactionEventStoreMiddleware** - Wraps `EventStore::storeChanges()` in a SQLite transaction started with
+`BEGIN IMMEDIATE`: begins before the append, commits after the event handlers succeed, rolls back if anything fails.
+Nested calls, such as a handler that stores another model, run in the same transaction:
 
 ```php
-use Backslash\PdoTransactionRepositoryMiddleware\PdoTransactionRepositoryMiddleware;
+use Backslash\SqliteTransactionEventStoreMiddleware\SqliteTransactionEventStoreMiddleware;
 
-$repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
-```
-
-**StreamEnricherEventBusMiddleware** - Enriches events before publishing to EventBus:
-
-```php
-use Backslash\StreamEnricher\StreamEnricherEventBusMiddleware;
-
-$eventBus->addMiddleware(new StreamEnricherEventBusMiddleware($enricher));
-```
-
-**StreamEnricherEventStoreMiddleware** - Enriches events before persisting to EventStore:
-
-```php
-use Backslash\StreamEnricher\StreamEnricherEventStoreMiddleware;
-
-$eventStore->addMiddleware(new StreamEnricherEventStoreMiddleware($enricher));
+$eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 ```
 
 ## Middleware execution order
@@ -319,20 +292,20 @@ This onion-layer pattern ensures middleware executes symmetrically before and af
 Here's a concrete example combining a custom middleware with a built-in one:
 
 ```php
-use Backslash\PdoTransactionRepositoryMiddleware\PdoTransactionRepositoryMiddleware;
+use Backslash\SqliteTransactionEventStoreMiddleware\SqliteTransactionEventStoreMiddleware;
 
-// Order matters: the PDO transaction must wrap the audit log write below,
+// Order matters: the SQLite transaction must wrap the audit log write below,
 // so a failed handler rolls back both the events and the audit log entry.
-$repository->addMiddleware(new AuditLogRepositoryMiddleware($pdo)); // Inner
-$repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo)); // Outer
+$eventStore->addMiddleware(new AuditLogEventStoreMiddleware($pdo));          // Inner
+$eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo)); // Outer
 ```
 
 Execution flow:
 
-1. PDO transaction begins
+1. SQLite transaction begins
 2. `storeChanges()` executes: events are appended and published
-3. `AuditLogRepositoryMiddleware` writes an audit log entry, using the same PDO connection
-4. PDO transaction commits, or rolls back everything together if any step failed
+3. `AuditLogEventStoreMiddleware` writes an audit log entry, using the same SQLite connection
+4. SQLite transaction commits, or rolls back everything together if any step failed
 
 ## Inner middleware
 
@@ -352,7 +325,7 @@ Transaction → Logging → Tracing → [Core] → Tracing → Logging → Trans
 ```
 
 This is useful when a middleware must always run closest to the core, regardless of what other middleware has already
-been registered. For example, the Scenario testing component uses `addInnerMiddleware()` to ensure its tracing middleware
+been registered. For example, the use case testing helpers use `addInnerMiddleware()` to ensure their tracing middleware
 captures exactly what the core produces, even when the host application has added its own middleware to the EventBus or
 ProjectionStore.
 
