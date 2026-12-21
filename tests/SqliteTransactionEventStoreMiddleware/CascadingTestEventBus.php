@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoTransactionRepositoryMiddleware;
+namespace Backslash\SqliteTransactionEventStoreMiddleware;
 
 use Backslash\Event\RecordedEventStream;
 use Backslash\EventBus\EventBusInterface;

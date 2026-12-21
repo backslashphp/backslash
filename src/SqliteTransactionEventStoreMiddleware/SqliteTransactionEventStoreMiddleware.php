@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoTransactionRepositoryMiddleware;
+namespace Backslash\SqliteTransactionEventStoreMiddleware;
 
+use Backslash\Event\SequencedEvents;
+use Backslash\EventStore\EventStoreInterface;
+use Backslash\EventStore\InspectorInterface;
+use Backslash\EventStore\MiddlewareInterface;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
+use Backslash\EventStore\ReadOptions;
+use Backslash\EventStore\SequencePosition;
 use Backslash\Model\ModelInterface;
-use Backslash\Repository\MiddlewareInterface;
-use Backslash\Repository\RepositoryInterface;
 use Pdo\Sqlite;
 use RuntimeException;
 use Throwable;
@@ -20,7 +26,7 @@ use Throwable;
  * then writes cannot fail halfway with SQLITE_BUSY because another process wrote in between. Configure a busy timeout
  * on the connection so that a second writer waits for the lock instead of failing at once.
  */
-final class PdoTransactionRepositoryMiddleware implements MiddlewareInterface
+final class SqliteTransactionEventStoreMiddleware implements MiddlewareInterface
 {
     private Sqlite $pdo;
 
@@ -32,12 +38,16 @@ final class PdoTransactionRepositoryMiddleware implements MiddlewareInterface
         $this->nestedLevels = 0;
     }
 
-    public function loadModel(string $modelClass, ?Query $query, RepositoryInterface $next): ModelInterface
-    {
-        return $next->loadModel($modelClass, $query);
+    public function loadModel(
+        string $modelClass,
+        NoEvents|AllEvents|Query $selection,
+        ?int $onlyLatest,
+        EventStoreInterface $next,
+    ): ModelInterface {
+        return $next->loadModel($modelClass, $selection, $onlyLatest);
     }
 
-    public function storeChanges(ModelInterface $model, RepositoryInterface $next): void
+    public function storeChanges(ModelInterface $model, EventStoreInterface $next): void
     {
         $this->nestedLevels++;
         if ($this->nestedLevels === 1) {
@@ -54,6 +64,23 @@ final class PdoTransactionRepositoryMiddleware implements MiddlewareInterface
         if ($this->nestedLevels === 0) {
             $this->commitTransaction();
         }
+    }
+
+    public function fetch(
+        NoEvents|AllEvents|Query $selection,
+        ?ReadOptions $options,
+        EventStoreInterface $next,
+    ): SequencedEvents {
+        return $next->fetch($selection, $options);
+    }
+
+    public function inspect(
+        InspectorInterface $inspector,
+        SequencePosition $after,
+        int $pageSize,
+        EventStoreInterface $next,
+    ): void {
+        $next->inspect($inspector, $after, $pageSize);
     }
 
     private function startTransaction(): void

@@ -23,9 +23,9 @@ Unlike traditional Event Sourcing approaches based on predefined aggregates, Bac
 ### Write Side (Command → Event)
 
 ```
-Command → Dispatcher → Handler → Repository.loadModel(Query)
-→ EventStore → Model.applyEvent() (each event) → Business Logic → Model.record()
-→ Repository.storeChanges() → EventStore.append() → EventBus.publish()
+Command → Dispatcher → Handler → EventStore.loadModel(selection)
+→ Adapter.readForDecision() → Model.applyEvent() (each event) → Business Logic → Model.record()
+→ EventStore.storeChanges() → coverage check → Adapter.append() → EventBus.publish()
 ```
 
 ### Read Side (Event → Projection)
@@ -45,15 +45,6 @@ EventBus.publish() → EventHandlers (Projectors)
 - `Dispatcher.php` - Main dispatcher with middleware support
 - `HandlerInterface.php` - Contract for command handlers
 - `HandleCommandTrait.php` - Auto-routes to `handle{CommandName}` methods
-
-**`Repository/`** - Loading and storing models
-- `Repository.php` - Public facade; chains middlewares (LIFO) in front of the adapter
-- `RepositoryInterface.php` - Contract for loading/storing models
-- `AdapterInterface.php` - Marker interface for the terminal adapter (end of the middleware chain)
-- `AppendThenPublishAdapter.php` - Default adapter: fetches/replays events, appends changes with
-  optimistic locking, then publishes them
-- `MiddlewareInterface.php` - Contract for repository middlewares
-- `MiddlewareDelegator.php` - Wires a middleware to the next link in the chain
 
 **`Model/`** - Base classes for models
 - `AbstractModel.php` - Base class for domain models
@@ -95,11 +86,15 @@ EventBus.publish() → EventHandlers (Projectors)
 
 #### Storage
 
-**`EventStore/`** - Event storage interface
-- `EventStoreInterface.php` - Contract for persistence
-- `EventStore.php` - Adapter wrapper
-- `StoredRecordedEventStream.php` - Events with sequence numbers
-- `Query/` - `Query`/`QueryItem` for filtering (DCB-compatible)
+**`EventStore/`** - Loads models, stores their changes, reads committed events
+- `EventStoreInterface.php` - `loadModel()`, `storeChanges()`, `fetch()`, `inspect()`
+- `EventStore.php` - Public facade; chains middlewares (LIFO) in front of `EventStoreCore`
+- `EventStoreCore.php` - Internal last link: replay, `WeakMap` of loaded models, coverage check, append, publication
+- `AdapterInterface.php` - Storage: `readForDecision()`, `fetch()`, `append()`, `purge()`
+- `InMemoryEventStoreAdapter.php` - In-memory storage for tests, filters with the `QueryMatcher`
+- `MiddlewareInterface.php` / `MiddlewareDelegator.php` - One middleware chain with every public method
+- `SequencePosition.php`, `ReadOptions.php`, `AppendCondition.php`, `DecisionRead.php` - Shared value objects
+- `Query/` - `NoEvents`, `AllEvents`, `Query`/`QueryItem` (DCB-compatible) and `QueryMatcher`
 
 **`SqliteEventStore/`** - SQLite-backed EventStore implementation
 - `SqliteEventStoreAdapter.php` - SQLite implementation with concurrency control, receives a `Pdo\Sqlite`
@@ -122,7 +117,7 @@ EventBus.publish() → EventHandlers (Projectors)
 
 #### Middleware
 
-**`PdoTransactionRepositoryMiddleware/`** - Wraps `storeChanges()` in a SQLite transaction started with
+**`SqliteTransactionEventStoreMiddleware/`** - Wraps `storeChanges()` in a SQLite transaction started with
 `BEGIN IMMEDIATE`
 **`CacheProjectionStoreMiddleware/`** - Caches projection lookups
 
@@ -240,9 +235,10 @@ $query = new Query(
 $query = new Query(Identifier::is('courseId', $courseId))
     ->or(Identifier::is('studentId', $studentId));
 
-// Every event, no filtering: pass null instead of a Query
-$repository->loadModel(Student::class, null);
-$eventStore->fetch(null);
+// Every event, or none
+$eventStore->loadModel(AuditLog::class, new AllEvents());
+$eventStore->loadModel(Student::class, new NoEvents());
+$eventStore->fetch(new AllEvents());
 ```
 
 **Characteristics:**
@@ -251,7 +247,8 @@ $eventStore->fetch(null);
 - Filter by identifier: `Identifier::is('key', 'value')`
 - Filter by technical metadata: `Metadata::is('key', 'value')`
 - Filters passed to the same constructor/`->or(...)` call combine with AND; separate `->or(...)` calls combine with OR
-- A `Query` always has at least one item; there is no "match everything" `Query`. "No boundary" (all events, or no DCB check) is expressed with `null`, accepted by `fetch()`, `append()`, and `Repository::loadModel()`
+- A `Query` always has at least one item. A selection is `NoEvents|AllEvents|Query`: `NoEvents` reads nothing and
+  disables the append condition and the coverage check, `AllEvents` reads and protects every event
 - Support multi-entity boundaries
 
 ### 4. Projections
@@ -324,11 +321,12 @@ readonly class RegisterStudentCommand
 
 ### 1. Middleware Chain Pattern
 
-The dispatcher, event bus, and repository each use a middleware chain for cross-cutting concerns.
+The dispatcher, event bus, and event store each use a middleware chain for cross-cutting concerns. An event store
+middleware receives every public method (`loadModel()`, `storeChanges()`, `fetch()`, `inspect()`).
 
 ```php
 $dispatcher->addMiddleware(new LoggingMiddleware());
-$repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+$eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
 // LIFO execution (last registered wraps first)
 ```
@@ -363,45 +361,39 @@ class StudentProjector implements EventHandlerInterface
 }
 ```
 
-### 3. Repository Load Tracking
+### 3. Model Load Tracking
 
-The repository does not cache models. Each `loadModel()` call fetches events from the event store and returns a new
-instance. What `AppendThenPublishAdapter` remembers, per model instance, is the query and the highest sequence seen at
-load time, so that `storeChanges()` can enforce optimistic locking.
+The event store does not cache models. Each `loadModel()` call reads the events of the selection and returns a new
+instance. What `EventStoreCore` remembers, per model instance in a `WeakMap`, is the selection and the global head read
+at load time, so that `storeChanges()` can build the append condition.
 
 ```php
-// Each load hits the event store and returns a new instance
-$student = $repository->loadModel(Student::class, $query);
-$otherStudent = $repository->loadModel(Student::class, $query); // $otherStudent !== $student
+// Each load reads the event store and returns a new instance
+$student = $eventStore->loadModel(Student::class, $query);
+$otherStudent = $eventStore->loadModel(Student::class, $query); // $otherStudent !== $student
 
 // Changes are tracked on the instance
 $student->register($id, $name);
 
-// Appends with the query and sequence remembered at load time, then publishes
-$repository->storeChanges($student);
+// Checks coverage, appends with the selection and head remembered at load time, then publishes
+$eventStore->storeChanges($student);
 ```
 
-After `storeChanges()`, the adapter forgets the instance: storing it again, or storing a model that was not loaded
-through the repository, throws a `ModelNotLoadedException` (a `RuntimeException`). Load the model again for a new
+After `storeChanges()`, the event store forgets the instance: storing it again, or storing a model that was not loaded
+through the event store, throws a `ModelNotLoadedException` (a `LogicException`). Load the model again for a new
 decision.
+
+Every recorded event must match the selection the model was loaded with, or `storeChanges()` throws an
+`EventNotCoveredException` and writes nothing. `NoEvents` disables the check.
 
 ### 4. Event Replay
 
-Models are rebuilt by replaying all historical events.
+Models are rebuilt by replaying the events of their selection, always in chronological order. With
+`onlyLatest: N`, only the N most recent events are replayed, still in chronological order, and the append condition
+still covers the whole selection.
 
 ```php
-// Load events
-$stream = $eventStore->fetch($query);
-
-// Create empty model
-$student = new Student();
-
-// Replay all events, one at a time, with their metadata
-foreach ($stream as $recordedEvent) {
-    $student->applyEvent($recordedEvent->getEvent(), $recordedEvent->getMetadata());
-}
-
-// Model is now in current state
+$status = $eventStore->loadModel(RequestStatus::class, $query, onlyLatest: 1);
 ```
 
 ### 5. Query as Consistency Boundary
@@ -411,12 +403,12 @@ Queries define what constitutes a consistency boundary.
 ```php
 // To register a student, we only look at their own events
 $query = new Query(Identifier::is('studentId', $studentId));
-$student = $repository->loadModel(Student::class, $query);
+$student = $eventStore->loadModel(Student::class, $query);
 
 // To enroll in a course, we look at both course and student events
 $query = new Query(Identifier::is('courseId', $courseId))
     ->or(Identifier::is('studentId', $studentId));
-$enrollment = $repository->loadModel(Enrollment::class, $query);
+$enrollment = $eventStore->loadModel(Enrollment::class, $query);
 ```
 
 ### 6. Recorded Event Wrapping
@@ -439,19 +431,6 @@ private function handleStudentRegistered(
 ```
 
 ## Main APIs
-
-### Repository API
-
-```php
-// Load a model
-$model = $repository->loadModel(ModelClass::class, $query);
-
-// Store changes
-$repository->storeChanges($model);
-
-// Add middleware
-$repository->addMiddleware($middleware);
-```
 
 ### Command Dispatcher
 
@@ -505,27 +484,41 @@ $projectionStore->rollback();
 ### Event Store
 
 ```php
-// Fetch events
-$stream = $eventStore->fetch($query, $fromSequence);
+$eventStore = new EventStore($adapter, $eventBus, $clock, $metadataProvider); // clock and provider are optional
 
-// Append events with optimistic locking
-$eventStore->append($stream, $concurrencyCheck, $expectedSequence);
+// Load a model, store its changes
+$model = $eventStore->loadModel(ModelClass::class, $selection);
+$model = $eventStore->loadModel(ModelClass::class, $selection, onlyLatest: 1);
+$eventStore->storeChanges($model);
+
+// Read committed events, with their positions
+$events = $eventStore->fetch(new AllEvents(), ReadOptions::forward(afterSequence: $checkpoint, limit: 500));
+$latest = $eventStore->fetch($query, ReadOptions::backwards(limit: 1));
+
+// Pass every event of the inspector's selection to it, by pages
+$eventStore->inspect($inspector, after: $checkpoint);
+
+// Add middleware
+$eventStore->addMiddleware($middleware);
+
+// Destructive operations are on the adapter only
+$eventStore->getAdapter()->purge();
 ```
 
 ## Concurrency Control
 
 Backslash uses **optimistic locking** to prevent race conditions:
 
-1. Repository tracks the query and expected sequence on load
-2. Before append, the query is re-executed to detect concurrent modifications
-3. If the stream was modified by another process, `ConcurrencyException` is thrown
+1. The event store remembers the selection and the global head read on load
+2. The append is conditional: it fails if an event of the selection was appended after that head
+3. If so, `ConcurrencyException` is thrown and nothing is written
 4. Application can implement retry logic
 
 ```php
 try {
-    $student = $repository->loadModel(Student::class, $query);
+    $student = $eventStore->loadModel(Student::class, $query);
     $student->register($id, $name);
-    $repository->storeChanges($student);
+    $eventStore->storeChanges($student);
 } catch (ConcurrencyException $e) {
     // Retry or handle conflict
 }
@@ -649,16 +642,16 @@ Ability to build multiple specialized read models from the same event stream.
 1. User → API endpoint
 2. API creates RegisterStudentCommand
 3. Dispatcher.dispatch(command)
-4. PdoTransactionMiddleware starts transaction
-5. Handler receives command
-6. Handler builds query: new Query(Identifier::is('studentId', $id))
-7. Repository.loadModel(Student::class, query)
-8. EventStore.fetch(query) → returns existing events (or empty)
-9. Student model created and events replayed
-10. Handler calls $student->register()
-11. Model validates and records StudentRegistered event
-12. Repository.storeChanges(student)
-13. EventStore.append(changes, query, expectedSequence)
+4. Handler receives command
+5. Handler builds query: new Query(Identifier::is('studentId', $id))
+6. EventStore.loadModel(Student::class, query)
+7. Adapter.readForDecision(query) → existing events (or none) and the global head
+8. Student model created, metadata provider injected, events replayed
+9. Handler calls $student->register()
+10. Model validates and records StudentRegistered event, with the provider's metadata
+11. EventStore.storeChanges(student), wrapped by SqliteTransactionEventStoreMiddleware (BEGIN IMMEDIATE)
+12. Coverage check of the recorded events against the query
+13. Adapter.append(changes, time, new AppendCondition(query, head))
 14. Optimistic locking check (ConcurrencyException if conflict)
 15. Events persisted to database
 16. EventBus.publish(events)
@@ -692,7 +685,7 @@ Ability to build multiple specialized read models from the same event stream.
 - `apply*` methods must be pure (no side effects)
 - Public decision methods contain business logic
 - Validate before recording events
-- Don't persist directly, use the repository
+- Don't persist directly, use the event store's `storeChanges()`
 
 ### Projection Design
 
@@ -726,7 +719,7 @@ Implement `HandlerInterface` with `HandleCommandTrait`
 Implement `EventHandlerInterface` with `EventHandlerTrait`
 
 ### For bootstrapping
-Create `Repository`, `Dispatcher`, `EventBus`, `ProjectionStore` in application bootstrap
+Create `EventStore`, `Dispatcher`, `EventBus`, `ProjectionStore` in application bootstrap
 
 ## Architecture Advantages
 

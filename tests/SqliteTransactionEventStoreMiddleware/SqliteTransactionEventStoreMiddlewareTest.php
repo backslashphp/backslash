@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Backslash\PdoTransactionRepositoryMiddleware;
+namespace Backslash\SqliteTransactionEventStoreMiddleware;
 
 use Backslash\EventStore\EventStore;
-use Backslash\Repository\AppendThenPublishAdapter;
-use Backslash\Repository\Repository;
-use Backslash\Shared\EventStore\TestAdapter;
+use Backslash\EventStore\InMemoryEventStoreAdapter;
 use Backslash\Shared\Model\StudentRegistrationModel;
 use PDO;
 use PDOException;
@@ -15,18 +13,18 @@ use Pdo\Sqlite;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class PdoTransactionRepositoryMiddlewareTest extends TestCase
+class SqliteTransactionEventStoreMiddlewareTest extends TestCase
 {
     #[Test]
     public function it_begins_and_commits_transaction_on_successful_store_changes(): void
     {
         $pdo = new TestPdo();
-        $repository = new Repository(new AppendThenPublishAdapter(new EventStore(new TestAdapter()), new CascadingTestEventBus()));
-        $repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+        $eventStore = new EventStore(new InMemoryEventStoreAdapter(), new CascadingTestEventBus());
+        $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
-        $model = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
+        $model = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
         $model->register('1', 'John');
-        $repository->storeChanges($model);
+        $eventStore->storeChanges($model);
 
         $this->assertEquals(['BEGIN IMMEDIATE', 'commit'], $pdo->getCalls());
         $this->assertFalse($pdo->inTransaction());
@@ -40,14 +38,14 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
         $eventBus->onPublish = function (): void {
             throw new TestException('Something went wrong');
         };
-        $repository = new Repository(new AppendThenPublishAdapter(new EventStore(new TestAdapter()), $eventBus));
-        $repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+        $eventStore = new EventStore(new InMemoryEventStoreAdapter(), $eventBus);
+        $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
-        $model = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
+        $model = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
         $model->register('1', 'John');
 
         try {
-            $repository->storeChanges($model);
+            $eventStore->storeChanges($model);
             $this->fail('Expected exception was not thrown');
         } catch (TestException $e) {
             $this->assertEquals('Something went wrong', $e->getMessage());
@@ -62,27 +60,27 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
     {
         $pdo = new TestPdo();
         $eventBus = new CascadingTestEventBus();
-        $repository = new Repository(new AppendThenPublishAdapter(new EventStore(new TestAdapter()), $eventBus));
-        $repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+        $eventStore = new EventStore(new InMemoryEventStoreAdapter(), $eventBus);
+        $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
-        $modelA = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
+        $modelA = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
         $modelA->register('1', 'John');
 
-        $modelB = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('2'));
+        $modelB = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('2'));
         $modelB->register('2', 'Jane');
 
         $triggered = false;
-        $eventBus->onPublish = function () use ($repository, $modelB, &$triggered): void {
+        $eventBus->onPublish = function () use ($eventStore, $modelB, &$triggered): void {
             if (!$triggered) {
                 $triggered = true;
                 // Simulates a processor reacting synchronously to the published event
                 // by storing changes on another model, while the first storeChanges()
                 // transaction is still open.
-                $repository->storeChanges($modelB);
+                $eventStore->storeChanges($modelB);
             }
         };
 
-        $repository->storeChanges($modelA);
+        $eventStore->storeChanges($modelA);
 
         // A single begin/commit pair, even though storeChanges() was called twice.
         $this->assertEquals(['BEGIN IMMEDIATE', 'commit'], $pdo->getCalls());
@@ -92,16 +90,16 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
     public function it_opens_a_separate_transaction_for_independent_store_changes(): void
     {
         $pdo = new TestPdo();
-        $repository = new Repository(new AppendThenPublishAdapter(new EventStore(new TestAdapter()), new CascadingTestEventBus()));
-        $repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+        $eventStore = new EventStore(new InMemoryEventStoreAdapter(), new CascadingTestEventBus());
+        $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
-        $modelA = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
+        $modelA = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
         $modelA->register('1', 'John');
-        $repository->storeChanges($modelA);
+        $eventStore->storeChanges($modelA);
 
-        $modelB = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('2'));
+        $modelB = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('2'));
         $modelB->register('2', 'Jane');
-        $repository->storeChanges($modelB);
+        $eventStore->storeChanges($modelB);
 
         // Two independent (non-nested) storeChanges() calls commit separately.
         $this->assertEquals(['BEGIN IMMEDIATE', 'commit', 'BEGIN IMMEDIATE', 'commit'], $pdo->getCalls());
@@ -112,27 +110,27 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
     {
         $pdo = new TestPdo();
         $eventBus = new CascadingTestEventBus();
-        $repository = new Repository(new AppendThenPublishAdapter(new EventStore(new TestAdapter()), $eventBus));
-        $repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+        $eventStore = new EventStore(new InMemoryEventStoreAdapter(), $eventBus);
+        $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
-        $modelA = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
+        $modelA = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
         $modelA->register('1', 'John');
 
-        $modelB = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('2'));
+        $modelB = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('2'));
         $modelB->register('2', 'Jane');
 
         $triggered = false;
-        $eventBus->onPublish = function () use ($repository, $modelB, &$triggered): void {
+        $eventBus->onPublish = function () use ($eventStore, $modelB, &$triggered): void {
             if (!$triggered) {
                 $triggered = true;
-                $repository->storeChanges($modelB);
+                $eventStore->storeChanges($modelB);
             } else {
                 throw new TestException('Nested failure');
             }
         };
 
         try {
-            $repository->storeChanges($modelA);
+            $eventStore->storeChanges($modelA);
             $this->fail('Expected exception was not thrown');
         } catch (TestException $e) {
             $this->assertEquals('Nested failure', $e->getMessage());
@@ -144,9 +142,9 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
         // nestedLevels must have been reset to 0: a subsequent, independent
         // storeChanges() should start its own fresh transaction.
         $eventBus->onPublish = null;
-        $modelC = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('3'));
+        $modelC = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('3'));
         $modelC->register('3', 'Bill');
-        $repository->storeChanges($modelC);
+        $eventStore->storeChanges($modelC);
 
         $this->assertEquals(
             ['BEGIN IMMEDIATE', 'rollBack', 'BEGIN IMMEDIATE', 'commit'],
@@ -164,8 +162,8 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
             $otherConnection->setAttribute(PDO::ATTR_TIMEOUT, 0);
 
             $eventBus = new CascadingTestEventBus();
-            $repository = new Repository(new AppendThenPublishAdapter(new EventStore(new TestAdapter()), $eventBus));
-            $repository->addMiddleware(new PdoTransactionRepositoryMiddleware($pdo));
+            $eventStore = new EventStore(new InMemoryEventStoreAdapter(), $eventBus);
+            $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 
             $otherWriterWasBlocked = false;
             $eventBus->onPublish = function () use ($otherConnection, &$otherWriterWasBlocked): void {
@@ -178,9 +176,9 @@ class PdoTransactionRepositoryMiddlewareTest extends TestCase
                 }
             };
 
-            $model = $repository->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
+            $model = $eventStore->loadModel(StudentRegistrationModel::class, StudentRegistrationModel::getQuery('1'));
             $model->register('1', 'John');
-            $repository->storeChanges($model);
+            $eventStore->storeChanges($model);
 
             $this->assertTrue($otherWriterWasBlocked);
         } finally {

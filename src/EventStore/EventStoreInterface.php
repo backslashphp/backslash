@@ -49,7 +49,7 @@ interface EventStoreInterface
      * Passes every committed event of the inspector's selection to the inspector, in order, reading them by pages.
      * The call returns once the whole selection has been inspected.
      *
-     * @param  SequencePosition         $after    Exclusive: resumes after the last position an inspector processed.
+     * @param  SequencePosition         $after Exclusive: resumes after the last position an inspector processed.
      * @throws InvalidArgumentException If $pageSize is lower than 1.
      */
     public function inspect(
