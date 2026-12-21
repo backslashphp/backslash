@@ -6,8 +6,11 @@ namespace Backslash\EventStore\Query;
 
 use Backslash\Event\EventInterface;
 use Backslash\Event\Metadata as EventMetadata;
-use Backslash\Event\RecordedEvent;
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\NewEvent;
+use Backslash\Event\NewEvents;
+use Backslash\Event\SequencedEvent;
+use Backslash\EventStore\AppendCondition;
+use Backslash\EventStore\ReadOptions;
 use Backslash\Shared\Event\CourseCreatedEvent;
 use Backslash\Shared\Event\StudentNameChangedEvent;
 use Backslash\Shared\Event\StudentPreferredColorChangedEvent;
@@ -49,18 +52,13 @@ class QueryMatcherTest extends TestCase
 
         $adapter = InMemorySqliteEventStoreFactory::build();
         $adapter->append(
-            new RecordedEventStream(
-                ...array_map(
-                    fn (array $event) => RecordedEvent::create($event[0], $event[1], new DateTimeImmutable()),
-                    $events,
-                ),
-            ),
-            null,
-            null,
+            new NewEvents(...array_map(fn (array $event): NewEvent => new NewEvent($event[0], $event[1]), $events)),
+            new DateTimeImmutable(),
+            new AppendCondition(new NoEvents()),
         );
         $expected = array_map(
-            fn (RecordedEvent $recordedEvent) => [$recordedEvent->getEvent(), $recordedEvent->getMetadata()],
-            $adapter->fetch($query)->getRecordedEvents(),
+            fn (SequencedEvent $event): array => [$event->event, $event->metadata],
+            $adapter->fetch($query, ReadOptions::forward())->events,
         );
 
         $matcher = new QueryMatcher();
