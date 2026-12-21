@@ -10,7 +10,7 @@
 
 - **Framework-agnostic**: Compatible with Laravel, Symfony, Slim, or standalone
 - **Production-tested**: Used in production for 7+ years at the First Nations of Quebec and Labrador Health and Social Services Commission
-- **PHP 8.5+** with SQLite through `Pdo\Sqlite` (MySQL and MariaDB are no longer supported)
+- **PHP 8.5+** with SQLite through `Pdo\Sqlite`, plus in-memory adapters for tests and demos
 - **Open-source** under MIT license
 - **Zero external framework dependencies**
 
@@ -37,14 +37,17 @@ EventBus.publish() → EventHandlers (Projectors)
 
 ## Code Structure (/src)
 
-### 23 Main Components
+### Components
+
+One directory per component, under the `Backslash\` namespace.
 
 #### Write Side (Command Processing)
 
 **`CommandDispatcher/`** - Routes commands to handlers
-- `Dispatcher.php` - Main dispatcher with middleware support
+- `Dispatcher.php` - Main dispatcher with middleware support; `Router.php` is its internal last link
 - `HandlerInterface.php` - Contract for command handlers
-- `HandleCommandTrait.php` - Auto-routes to `handle{CommandName}` methods, throws `HandlerMethodNotFoundException`
+- `HandleCommandTrait.php` - Auto-routes to `handle{CommandShortName}` methods, throws `HandlerMethodNotFoundException`
+- `HandlerProxy.php` - Lazy-loads handlers
 - `CommandHandlerNotFoundException.php` - Thrown when a command is dispatched without a registered handler
 
 **`Model/`** - Base classes for models
@@ -58,10 +61,12 @@ EventBus.publish() → EventHandlers (Projectors)
 - `EventInterface.php` - Base contract with serialization
 - `NewEvent.php` / `PendingEvent.php` / `SequencedEvent.php` - Envelopes for each stage of an event: recorded by a
   model (event and metadata), stored (plus the time), committed (plus the sequence position); each has a collection
-- `Identifiers.php` - Multi-entity identification for consistency boundaries
-- `Metadata.php` - Metadata storage
+- `Identifiers.php` - Multi-entity identification for consistency boundaries; values are strings or lists of strings
+- `Metadata.php` - Technical metadata, string values by key
+- `ToArrayTrait.php` - `toArray()`/`fromArray()` from the constructor parameters, using reflection
 
 **`EventNameMapper/`** - Bijection between event classes and stored event names
+- `EventNameMapper.php` - Mapper with middleware support, in front of an adapter
 - `EventNameMapperInterface.php` - `toName()` and `toClass()`
 - `FqcnMappingAdapter.php` - Stores the class name itself (development, demos)
 - `StaticMappingAdapter.php` - Mapping held by the application (production)
@@ -69,8 +74,8 @@ EventBus.publish() → EventHandlers (Projectors)
 #### Read Side (Query Processing)
 
 **`EventBus/`** - Publishes events to handlers
-- `EventBus.php` - Main event bus with middleware
-- `Publisher.php` - Routes events to subscribed handlers
+- `EventBus.php` - Main event bus with middleware; `subscribe()` per class, `subscribeAll()` for every event
+- `Publisher.php` - Internal last link, routes events to subscribed handlers
 - `EventHandlerInterface.php` - Contract for handlers, receive a `PendingEvent`
 - `EventHandlerTrait.php` - Auto-routes to `handle{EventName}` methods, throws `HandlerMethodNotFoundException`
 - `EventHandlerProxy.php` - Lazy-loads handlers
@@ -78,13 +83,14 @@ EventBus.publish() → EventHandlers (Projectors)
 **`ProjectionStore/`** - Persists read models
 - `ProjectionStoreInterface.php` - Contract for projection storage
 - `ProjectionStore.php` - Wrapper with middleware support
+- `TransactionalStore.php` - Internal last link, keeps the `UnitOfWork` until `commit()`
+- `AdapterInterface.php` - Storage, receives the `UnitOfWork` at commit
 - `InMemoryProjectionStoreAdapter.php` - In-memory storage for testing
-- `SqliteProjectionStore/SqliteProjectionStoreAdapter.php` - SQLite storage, `setupDatabase()` creates the table and
-  `store()` upserts
 
-**`Projection/`** - Base classes for projections
-- `ProjectionInterface.php` - Contract for read models
-- `AbstractProjection.php` - Base projection class
+**`SqliteProjectionStore/`** - `SqliteProjectionStoreAdapter.php`, SQLite storage; `setupDatabase()` creates the
+table and storing upserts
+
+**`Projection/`** - `ProjectionInterface.php`, the contract for read models
 
 #### Storage
 
@@ -102,13 +108,14 @@ EventBus.publish() → EventHandlers (Projectors)
 - `SqliteEventStoreAdapter.php` - SQLite implementation with concurrency control, receives a `Pdo\Sqlite`
 - `JsonEventSerializer.php` - JSON event serialization
 - `JsonMetadataSerializer.php` - Metadata serialization
-- `QueryToWhereClause.php` - Converts queries to SQL WHERE clauses
+- `QueryToWhereClause.php` - Internal, converts queries to SQL WHERE clauses
 
 #### Infrastructure
 
-**`Serializer/`** - Event serialization
+**`Serializer/`** - Serialization of payloads, used by the SQLite adapters
 - `SerializerInterface.php` - Serialization contract
-- `ToArrayTrait.php` - Auto-serialization using reflection
+- `Serializer.php` - Serializer with middleware support, in front of an adapter
+- `JsonSerializer.php` / `SerializeFunctionSerializer.php` - Generic adapters
 
 **`Clock/`** - Time management
 - `SystemClock.php` - PSR `ClockInterface` reading the system time, used by default
@@ -158,17 +165,23 @@ Immutable facts about what happened.
 ```php
 readonly class StudentRegistered implements EventInterface
 {
-    public function __construct(
-        public string $studentId,
-        public string $name,
-    ) {}
+    use ToArrayTrait;
+
+    public string $studentId;
+
+    public string $name;
+
+    public function __construct(string $studentId, string $name)
+    {
+        $this->studentId = $studentId;
+        $this->name = $name;
+    }
 
     public function getIdentifiers(): Identifiers
     {
         return new Identifiers(['studentId' => $this->studentId]);
     }
 
-    // Implements toArray() and fromArray() for serialization
 }
 ```
 
@@ -266,13 +279,18 @@ $eventStore->fetch(new AllEvents());
 Read-optimized views.
 
 ```php
-class StudentProjection extends AbstractProjection implements JsonSerializable
+class StudentProjection implements ProjectionInterface, JsonSerializable
 {
-    public function __construct(
-        private string $id,
-        private string $name = '',
-        private array $courses = [],
-    ) {}
+    private string $id;
+
+    private string $name = '';
+
+    private array $courses = [];
+
+    public function __construct(string $id)
+    {
+        $this->id = $id;
+    }
 
     public function getId(): string
     {
@@ -314,10 +332,15 @@ Intentions to change the system state.
 ```php
 readonly class RegisterStudentCommand
 {
-    public function __construct(
-        public string $studentId,
-        public string $name,
-    ) {}
+    public string $studentId;
+
+    public string $name;
+
+    public function __construct(string $studentId, string $name)
+    {
+        $this->studentId = $studentId;
+        $this->name = $name;
+    }
 }
 ```
 
@@ -331,8 +354,9 @@ readonly class RegisterStudentCommand
 
 ### 1. Middleware Chain Pattern
 
-The dispatcher, event bus, and event store each use a middleware chain for cross-cutting concerns. An event store
-middleware receives every public method (`loadModel()`, `storeChanges()`, `fetch()`, `inspect()`).
+The dispatcher, event bus, event store, projection store, serializer and event name mapper each use a middleware
+chain for cross-cutting concerns. An event store middleware receives every public method (`loadModel()`,
+`storeChanges()`, `fetch()`, `inspect()`). `addInnerMiddleware()` adds a middleware closest to the core instead.
 
 ```php
 $dispatcher->addMiddleware(new LoggingMiddleware());
@@ -351,7 +375,7 @@ class StudentCommandHandler implements HandlerInterface
     use HandleCommandTrait;
 
     // Automatically routed for RegisterStudentCommand
-    private function handleRegisterStudent(RegisterStudentCommand $command): void
+    private function handleRegisterStudentCommand(RegisterStudentCommand $command): void
     {
         // ...
     }
@@ -604,6 +628,8 @@ $this->runUseCases(
 - Events are always published, `given()` included; `PublishedEvents` and `UpdatedProjections` only contain what
   follows `given()`
 - `then()` closures are routed by the type of their first parameter
+- `thenExpectException()` checks the class, `thenExpectExceptionMessage()` the exact message; an unexpected exception
+  is rethrown, and the `then()` closures still run after an expected one
 - `runUseCases()` before `setUpUseCases()` throws `UseCasesNotSetUpException`; a `UseCase` never run throws
   `UseCaseNotRunException` when destroyed
 
@@ -713,10 +739,23 @@ Ability to build multiple specialized read models from the same event stream.
 - Pass multiple filters to the same constructor/`->or(...)` call for restrictive (AND) filters
 - Use another `->or(...)` call for multi-entity boundaries (OR)
 
+## Code Conventions
+
+- **No constructor promotion**: declare the properties, then assign them in the constructor body
+- **PHP 8.4+ syntax**: `new Foo()->bar()` without parentheses around `new`; `clone($this, [...])` for withers
+- **Docblocks**: every class, interface and trait of `src` has one, saying its role in one or two sentences; an
+  exception says when it is thrown. Methods of interfaces and public classes are documented when their name does not
+  say it all, with `@throws` for every exception. An implementation does not repeat the docblock of its interface.
+  `@param`/`@return` only explain something or give a type PHP cannot express (`class-string<T>`, `list<...>`).
+  `@internal` stands alone, after the description. English, full sentences, lines of 120 characters at most
+- **Checks**: `vendor/bin/phpunit`, `vendor/bin/psalm` (2 known errors in `TransactionalStore`),
+  `vendor/bin/phpcs`, and `PHP_CS_FIXER_IGNORE_ENV=1 vendor/bin/php-cs-fixer fix`
+- **Docs** (`docs/content`): describe the current version as if it had always existed, without migration notes
+
 ## Important Files by Role
 
 ### To define an event
-Implement `EventInterface` in the domain
+Implement `EventInterface` in the domain, usually with `ToArrayTrait`
 
 ### To create a model
 Extend `AbstractModel` in the domain
@@ -746,5 +785,5 @@ Create `EventStore`, `Dispatcher`, `EventBus`, `ProjectionStore` in application 
 
 ---
 
-**Last updated**: 2026-09-08
+**Last updated**: 2026-12-21
 **Version analyzed**: branch 5.x (in progress)
