@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\EventNameResolver;
+namespace Backslash\EventNameMapper;
 
 use Backslash\Shared\Event\CourseCreatedEvent;
 use Backslash\Shared\Event\StudentRegisteredEvent;
@@ -15,15 +15,15 @@ class StaticMappingAdapterTest extends TestCase
     #[Test]
     public function it_maps_classes_and_names_both_ways(): void
     {
-        $resolver = new EventNameResolver(new StaticMappingAdapter([
+        $mapper = new EventNameMapper(new StaticMappingAdapter([
             StudentRegisteredEvent::class => 'student-registered',
             CourseCreatedEvent::class => 'course-created',
         ]));
 
-        $this->assertSame('student-registered', $resolver->resolveName(StudentRegisteredEvent::class));
-        $this->assertSame('course-created', $resolver->resolveName(CourseCreatedEvent::class));
-        $this->assertSame(StudentRegisteredEvent::class, $resolver->resolveClass('student-registered'));
-        $this->assertSame(CourseCreatedEvent::class, $resolver->resolveClass('course-created'));
+        $this->assertSame('student-registered', $mapper->toName(StudentRegisteredEvent::class));
+        $this->assertSame('course-created', $mapper->toName(CourseCreatedEvent::class));
+        $this->assertSame(StudentRegisteredEvent::class, $mapper->toClass('student-registered'));
+        $this->assertSame(CourseCreatedEvent::class, $mapper->toClass('course-created'));
     }
 
     #[Test]
@@ -45,7 +45,7 @@ class StaticMappingAdapterTest extends TestCase
 
         $this->expectException(EventNameMappingException::class);
         $this->expectExceptionMessage(CourseCreatedEvent::class);
-        $adapter->resolveName(CourseCreatedEvent::class);
+        $adapter->toName(CourseCreatedEvent::class);
     }
 
     #[Test]
@@ -55,6 +55,6 @@ class StaticMappingAdapterTest extends TestCase
 
         $this->expectException(EventNameMappingException::class);
         $this->expectExceptionMessage('course-created');
-        $adapter->resolveClass('course-created');
+        $adapter->toClass('course-created');
     }
 }

@@ -69,8 +69,10 @@ EventBus.publish() → EventHandlers (Projectors)
 - `Identifiers.php` - Multi-entity identification for consistency boundaries
 - `Metadata.php` - Metadata storage
 
-**`EventNameResolver/`** - Conversion between class names and short names
-- `EventNameResolverInterface.php` - Contract for name resolution
+**`EventNameMapper/`** - Bijection between event classes and stored event names
+- `EventNameMapperInterface.php` - `toName()` and `toClass()`
+- `FqcnMappingAdapter.php` - Stores the class name itself (development, demos)
+- `StaticMappingAdapter.php` - Mapping held by the application (production)
 
 #### Read Side (Query Processing)
 

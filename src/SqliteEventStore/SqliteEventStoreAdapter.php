@@ -6,7 +6,7 @@ namespace Backslash\SqliteEventStore;
 
 use Backslash\Event\RecordedEvent;
 use Backslash\Event\RecordedEventStream;
-use Backslash\EventNameResolver\EventNameResolverInterface;
+use Backslash\EventNameMapper\EventNameMapperInterface;
 use Backslash\EventStore\AdapterInterface;
 use Backslash\EventStore\ConcurrencyException;
 use Backslash\EventStore\InspectorInterface;
@@ -33,7 +33,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     private Sqlite $pdo;
 
-    private EventNameResolverInterface $eventNameResolver;
+    private EventNameMapperInterface $eventNameMapper;
 
     private SerializerInterface $eventSerializer;
 
@@ -44,13 +44,13 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     public function __construct(
         Sqlite $pdo,
-        EventNameResolverInterface $eventNameResolver,
+        EventNameMapperInterface $eventNameMapper,
         SerializerInterface $eventSerializer,
         SerializerInterface $metadataSerializer,
         callable $eventIdGenerator,
     ) {
         $this->pdo = $pdo;
-        $this->eventNameResolver = $eventNameResolver;
+        $this->eventNameMapper = $eventNameMapper;
         $this->eventSerializer = $eventSerializer;
         $this->metadataSerializer = $metadataSerializer;
         $this->eventIdGenerator = $eventIdGenerator;
@@ -65,7 +65,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     public function fetch(?Query $query, int $fromSequence = 0): StoredRecordedEventStream
     {
-        $whereClause = new QueryToWhereClause($query, $this->eventNameResolver);
+        $whereClause = new QueryToWhereClause($query, $this->eventNameMapper);
         $stmt = $this->pdo->prepare($this->buildSelectStatement($fromSequence, $whereClause));
         $stmt->execute($whereClause->getValues());
 
@@ -110,7 +110,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     public function inspect(InspectorInterface $inspector): void
     {
-        $whereClause = new QueryToWhereClause($inspector->getQuery(), $this->eventNameResolver);
+        $whereClause = new QueryToWhereClause($inspector->getQuery(), $this->eventNameMapper);
         $stmt = $this->pdo->prepare($this->buildSelectStatement(0, $whereClause));
         $stmt->execute($whereClause->getValues());
 
@@ -155,7 +155,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
             array_push(
                 $values,
                 ($this->eventIdGenerator)(),
-                $this->eventNameResolver->resolveName($recordedEvent->getEvent()::class),
+                $this->eventNameMapper->toName($recordedEvent->getEvent()::class),
                 $this->eventSerializer->serialize($recordedEvent->getEvent()),
                 $this->metadataSerializer->serialize($recordedEvent->getMetadata()),
                 $recordedEvent->getRecordTime()->format('Y-m-d\TH:i:s.uP'),
@@ -172,7 +172,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
             }
         }
 
-        $concurrencyCheckWhere = new QueryToWhereClause($concurrencyCheck, $this->eventNameResolver);
+        $concurrencyCheckWhere = new QueryToWhereClause($concurrencyCheck, $this->eventNameMapper);
         $values = array_merge($values, $concurrencyCheckWhere->getValues());
 
         $eventStatement = sprintf(

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Backslash\SqliteEventStore;
 
-use Backslash\EventNameResolver\EventNameResolverInterface;
+use Backslash\EventNameMapper\EventNameMapperInterface;
 use Backslash\EventStore\Query\Query;
 
 final class QueryToWhereClause
 {
     private ?Query $query;
 
-    private EventNameResolverInterface $eventNameResolver;
+    private EventNameMapperInterface $eventNameMapper;
 
     private string $statement;
 
@@ -21,10 +21,10 @@ final class QueryToWhereClause
 
     public function __construct(
         ?Query $query,
-        EventNameResolverInterface $eventNameResolver,
+        EventNameMapperInterface $eventNameMapper,
     ) {
         $this->query = $query;
-        $this->eventNameResolver = $eventNameResolver;
+        $this->eventNameMapper = $eventNameMapper;
     }
 
     public function getStatement(): string
@@ -58,7 +58,7 @@ final class QueryToWhereClause
 
             if (count($item->eventClasses)) {
                 $eventNames = array_map(
-                    fn ($eventClass) => $this->eventNameResolver->resolveName($eventClass),
+                    fn ($eventClass) => $this->eventNameMapper->toName($eventClass),
                     $item->eventClasses,
                 );
                 $conditions[] = sprintf(

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Backslash\EventNameResolver;
+namespace Backslash\EventNameMapper;
 
-final class EventNameResolver implements EventNameResolverInterface
+final class EventNameMapper implements EventNameMapperInterface
 {
     private AdapterInterface $adapter;
 
     /** @var MiddlewareInterface[] */
     private array $middlewares = [];
 
-    private ?EventNameResolverInterface $chain = null;
+    private ?EventNameMapperInterface $chain = null;
 
     public function __construct(AdapterInterface $adapter)
     {
@@ -43,21 +43,21 @@ final class EventNameResolver implements EventNameResolverInterface
         return $this->middlewares;
     }
 
-    public function resolveClass(string $eventName): string
+    public function toClass(string $eventName): string
     {
-        return $this->chain->resolveClass($eventName);
+        return $this->chain->toClass($eventName);
     }
 
-    public function resolveName(string $eventClass): string
+    public function toName(string $eventClass): string
     {
-        return $this->chain->resolveName($eventClass);
+        return $this->chain->toName($eventClass);
     }
 
     private function chainMiddlewares(): void
     {
         $this->chain = array_reduce(
             $this->middlewares,
-            fn (EventNameResolverInterface $carry, MiddlewareInterface $item): EventNameResolverInterface => new MiddlewareDelegator(
+            fn (EventNameMapperInterface $carry, MiddlewareInterface $item): EventNameMapperInterface => new MiddlewareDelegator(
                 $item,
                 $carry,
             ),

@@ -7,7 +7,7 @@ namespace Backslash\Scenario;
 use Backslash\CommandDispatcher\Dispatcher;
 use Backslash\CommandDispatcher\DispatcherInterface;
 use Backslash\EventBus\EventBus;
-use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
+use Backslash\EventNameMapper\FqcnMappingAdapter;
 use Backslash\EventStore\EventStore;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
@@ -55,11 +55,11 @@ final class Scenario
                 . 'Install it with "composer require --dev ramsey/uuid" or pass your own event store.',
             );
         }
-        $eventNameResolver = new MatchingClassEventNameResolverAdapter();
+        $eventNameMapper = new FqcnMappingAdapter();
         $this->eventStore = $eventStore ?? new EventStore(new SqliteEventStoreAdapter(
             new Sqlite('sqlite::memory:'),
-            $eventNameResolver,
-            new JsonEventSerializer($eventNameResolver),
+            $eventNameMapper,
+            new JsonEventSerializer($eventNameMapper),
             new JsonMetadataSerializer(),
             fn () => Uuid::uuid4()->toString(),
         ));

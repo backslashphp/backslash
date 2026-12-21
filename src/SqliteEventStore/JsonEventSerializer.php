@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\SqliteEventStore;
 
 use Backslash\Event\EventInterface;
-use Backslash\EventNameResolver\EventNameResolverInterface;
+use Backslash\EventNameMapper\EventNameMapperInterface;
 use Backslash\Serializer\AdapterInterface;
 use Backslash\Serializer\DeserializationException;
 use Backslash\Serializer\SerializationException;
@@ -14,11 +14,11 @@ use JsonException;
 
 final class JsonEventSerializer implements AdapterInterface
 {
-    private EventNameResolverInterface $eventNameResolver;
+    private EventNameMapperInterface $eventNameMapper;
 
-    public function __construct(EventNameResolverInterface $eventNameResolver)
+    public function __construct(EventNameMapperInterface $eventNameMapper)
     {
-        $this->eventNameResolver = $eventNameResolver;
+        $this->eventNameMapper = $eventNameMapper;
     }
 
     public function serialize(mixed $value): string
@@ -46,7 +46,7 @@ final class JsonEventSerializer implements AdapterInterface
         } catch (JsonException $e) {
             throw new DeserializationException($e->getMessage(), 0, $e);
         }
-        $fqcn = $this->eventNameResolver->resolveClass($type);
+        $fqcn = $this->eventNameMapper->toClass($type);
         /** @var EventInterface $fqcn */
         return $fqcn::fromArray($array);
     }

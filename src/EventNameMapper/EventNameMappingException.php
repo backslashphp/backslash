@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Backslash\EventNameResolver;
+namespace Backslash\EventNameMapper;
 
-use Exception;
+use RuntimeException;
 
-final class EventNameMappingException extends Exception
+final class EventNameMappingException extends RuntimeException
 {
     public static function forUnmappedClass(string $eventClass): self
     {

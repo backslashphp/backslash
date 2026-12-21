@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Backslash\EventNameResolver;
+namespace Backslash\EventNameMapper;
 
 use Backslash\Event\EventInterface;
 use InvalidArgumentException;
@@ -44,7 +44,7 @@ final class StaticMappingAdapter implements AdapterInterface
     }
 
     /** @throws EventNameMappingException */
-    public function resolveClass(string $eventName): string
+    public function toClass(string $eventName): string
     {
         if (!array_key_exists($eventName, $this->classesByName)) {
             throw EventNameMappingException::forUnmappedName($eventName);
@@ -53,7 +53,7 @@ final class StaticMappingAdapter implements AdapterInterface
     }
 
     /** @throws EventNameMappingException */
-    public function resolveName(string $eventClass): string
+    public function toName(string $eventClass): string
     {
         if (!array_key_exists($eventClass, $this->namesByClass)) {
             throw EventNameMappingException::forUnmappedClass($eventClass);

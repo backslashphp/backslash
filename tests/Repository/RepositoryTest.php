@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\Repository;
 
 use Backslash\EventBus\EventBus;
-use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
+use Backslash\EventNameMapper\FqcnMappingAdapter;
 use Backslash\EventStore\EventStore;
 use Backslash\SqliteEventStore\JsonEventSerializer;
 use Backslash\SqliteEventStore\JsonMetadataSerializer;
@@ -29,11 +29,11 @@ class RepositoryTest extends TestCase
         parent::setUp();
 
         $pdo = new Sqlite('sqlite::memory:');
-        $eventNameResolver = new MatchingClassEventNameResolverAdapter();
+        $eventNameMapper = new FqcnMappingAdapter();
         $adapter = new SqliteEventStoreAdapter(
             $pdo,
-            $eventNameResolver,
-            new JsonEventSerializer($eventNameResolver),
+            $eventNameMapper,
+            new JsonEventSerializer($eventNameMapper),
             new JsonMetadataSerializer(),
             fn () => Uuid::uuid4()->toString(),
         );

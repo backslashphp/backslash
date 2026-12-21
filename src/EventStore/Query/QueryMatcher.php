@@ -11,7 +11,7 @@ use Backslash\Event\Metadata as EventMetadata;
  * Tells whether an event matches a selection, in memory, with the same semantics as the SQL of the event store:
  * items combine with OR, filters of an item combine with AND.
  *
- * Classes are compared by their fully qualified name, without an event name resolver. Identifiers and metadata are
+ * Classes are compared by their fully qualified name, without an event name mapper. Identifiers and metadata are
  * compared byte for byte, like "=" on a TEXT column in SQLite.
  */
 final class QueryMatcher

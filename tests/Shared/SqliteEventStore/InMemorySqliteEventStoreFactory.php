@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\Shared\SqliteEventStore;
 
-use Backslash\EventNameResolver\MatchingClassEventNameResolverAdapter;
+use Backslash\EventNameMapper\FqcnMappingAdapter;
 use Backslash\SqliteEventStore\JsonEventSerializer;
 use Backslash\SqliteEventStore\JsonMetadataSerializer;
 use Backslash\SqliteEventStore\SqliteEventStoreAdapter;
@@ -16,11 +16,11 @@ class InMemorySqliteEventStoreFactory
     public static function build(): SqliteEventStoreAdapter
     {
         $pdo = new Sqlite('sqlite::memory:');
-        $eventNameResolver = new MatchingClassEventNameResolverAdapter();
+        $eventNameMapper = new FqcnMappingAdapter();
         $adapter = new SqliteEventStoreAdapter(
             $pdo,
-            $eventNameResolver,
-            new JsonEventSerializer($eventNameResolver),
+            $eventNameMapper,
+            new JsonEventSerializer($eventNameMapper),
             new JsonMetadataSerializer(),
             fn () => Uuid::uuid4()->toString(),
         );
