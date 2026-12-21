@@ -4,19 +4,28 @@ declare(strict_types=1);
 
 namespace Backslash\EventStoreReductionInspection;
 
-use Backslash\Event\RecordedEvent;
+use Backslash\Event\SequencedEvent;
+use Backslash\EventStore\Query\AllEvents;
+use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
 
 class TestReducer implements ReductionInspectorInterface
 {
+    private NoEvents|AllEvents|Query $selection;
+
     private int $eventCount = 0;
 
-    public function getQuery(): ?Query
+    public function __construct(NoEvents|AllEvents|Query $selection = new AllEvents())
     {
-        return null;
+        $this->selection = $selection;
     }
 
-    public function inspect(RecordedEvent $recordedEvent): void
+    public function getQuery(): NoEvents|AllEvents|Query
+    {
+        return $this->selection;
+    }
+
+    public function inspect(SequencedEvent $event): void
     {
         $this->eventCount++;
     }
