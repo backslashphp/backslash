@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Backslash\Event;
 
 use InvalidArgumentException;
+use NoDiscard;
 
-final class Identifiers
+final readonly class Identifiers
 {
+    /** @var array<string, string|list<string>> */
     private array $identifiers;
 
     public function __construct(array $identifiers)
@@ -19,14 +21,14 @@ final class Identifiers
         $this->identifiers = $identifiers;
     }
 
+    #[NoDiscard]
     public function with(string $name, string|array $value): self
     {
         $this->assertValueIsStringOrArrayOfStrings($value);
-        $clone = clone $this;
-        $clone->identifiers[$name] = $value;
-        return $clone;
+        return clone($this, ['identifiers' => array_replace($this->identifiers, [$name => $value])]);
     }
 
+    /** @return array<string, string|list<string>> */
     public function toArray(): array
     {
         return $this->identifiers;
