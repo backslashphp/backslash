@@ -13,5 +13,8 @@ use Backslash\Event\Metadata;
  */
 interface MetadataProviderInterface
 {
+    /**
+     * Returns the metadata to store with the event.
+     */
     public function provide(EventInterface $event): Metadata;
 }
