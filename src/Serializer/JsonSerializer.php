@@ -6,10 +6,16 @@ namespace Backslash\Serializer;
 
 use JsonException;
 
+/**
+ * Encodes values to JSON, and decodes JSON to arrays. The type is ignored.
+ */
 final class JsonSerializer implements AdapterInterface
 {
     private int $flags;
 
+    /**
+     * @param int $flags The json_encode() flags. JSON_THROW_ON_ERROR is always added.
+     */
     public function __construct(int $flags = JSON_FORCE_OBJECT)
     {
         $this->flags = $flags;

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Backslash\Serializer;
 
+/**
+ * A link of the serializer's middleware chain: passes each call to its middleware, with the next link.
+ *
+ * @internal
+ */
 final class MiddlewareDelegator implements SerializerInterface
 {
     private MiddlewareInterface $middleware;
