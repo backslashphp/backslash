@@ -9,6 +9,10 @@ use Backslash\ProjectionStore\MiddlewareInterface;
 use Backslash\ProjectionStore\ProjectionDescriptor;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
 
+/**
+ * Keeps in memory the projections found or stored through the projection store, so that finding them again does not
+ * reach the storage. The cache lives as long as the middleware, and is emptied by purge() and rollback().
+ */
 final class CacheProjectionStoreMiddleware implements MiddlewareInterface
 {
     /** @var ProjectionInterface[] */
