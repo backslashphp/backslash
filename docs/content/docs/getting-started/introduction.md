@@ -21,8 +21,8 @@ that remains true to the core principles of the pattern.
 **Dynamic consistency boundaries.** Define which events matter for each decision. No fixed aggregates; just queries that
 fetch exactly what you need.
 
-**Built-in persistence.** PDO-compatible adapters for storing events and projections are included. Supports MySQL and
-SQLite out of the box.
+**Built-in persistence.** SQLite adapters for storing events and projections are included, along with in-memory
+adapters for tests and demos. Other storage can be added by implementing an adapter interface.
 
 **Synchronous projections.** Projections are updated immediately within the same transaction as command execution,
 ensuring read-your-writes consistency.
@@ -33,17 +33,17 @@ custom setup.
 **Event replay and projection rebuilding.** Reconstruct projections from scratch by replaying historical events,
 enabling schema changes and bug fixes.
 
-**Optimistic concurrency control.** Prevent race conditions with built-in version checking that detects concurrent
-modifications.
+**Optimistic concurrency control.** Prevent race conditions with a conditional append that fails when an event relevant
+to the decision was stored after it was read.
 
 **Extensible through middleware.** Add logging, validation, transactions, or any cross-cutting concern by wrapping core
 operations with middleware.
 
-**Stream enrichment.** Enhance events with contextual metadata like correlation IDs, user information, or tenant context
-as they flow through the system.
+**Metadata providers.** Attach contextual metadata like correlation IDs, user information, or tenant context to each
+new event when a model records it.
 
-**BDD-style testing.** Write expressive tests using the Scenario component with given-when-then syntax that reads like
-specifications.
+**Testing helpers.** Unit test a model's decisions without any infrastructure, and test complete use cases with a
+given-when-then syntax that reads like specifications.
 
 ## Prerequisites
 
@@ -56,6 +56,8 @@ concepts are new to you, start with these resources:
 - [Microsoft Docs: CQRS Pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs)
 
 ### Installing Backslash
+
+Backslash requires PHP 8.5 or newer. The SQLite adapters require the `pdo_sqlite` extension.
 
 Install Backslash using [Composer](https://getcomposer.org/):
 

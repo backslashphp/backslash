@@ -10,28 +10,26 @@ framework-agnostic architecture allows for gradual adoption or integration into 
 
 **Application components** are written by the developer to implement use cases and domain behavior.
 
-| Component           | Core | Application | Role                                                                                   |
-|---------------------|:----:|:-----------:|----------------------------------------------------------------------------------------|
-| Events              |      |      ✓      | Represent facts that have occurred within the system.                                  |
-| Models              |      |      ✓      | Replay events to hold current state and make decisions that record new events.         |
-| Queries             |      |      ✓      | Define how to retrieve past events relevant to a model.                                |
-| `Repository`        |  ✓   |             | Persists model changes to the `EventStore` and publishes new events on the `EventBus`. |
-| `EventNameResolver` |  ✓   |             | Converts event FQCNs to short names and vice versa.                                    |
-| `EventStore`        |  ✓   |             | Stores events as an append-only, queryable log.                                        |
-| `EventBus`          |  ✓   |             | Delivers published events to event handlers.                                           |
-| Event handlers      |      |      ✓      | Respond to events to update projections or trigger side effects.                       |
-| Projections         |      |      ✓      | Read-optimized views of the system's current state.                                    |
-| `ProjectionStore`   |  ✓   |             | Persists and retrieves projections.                                                    |
-| Commands            |      |      ✓      | Express an intention or request to perform an operation on the system.                 |
-| Command handlers    |      |      ✓      | Contain the logic to process commands and update the system accordingly.               |
-| `Dispatcher`        |  ✓   |             | Routes commands to their respective handlers.                                          |
-| `Scenario`          |  ✓   |             | Provides helpers for writing BDD-style tests using PHPUnit.                            |
-| Testing scenarios   |      |      ✓      | Define given/when/then test flows using the `Scenario` test helpers.                   |
-| `PdoProxy`          |  ✓   |             | Delays the creation of a PDO connection until it's needed.                             |
-| Storage adapters    |  ✓   |             | Provide PDO-based persistence for `EventStore` and `ProjectionStore`.                  |
-| `Serializer`        |  ✓   |             | Handles the serialization and deserialization of events and projections.               |
-| Middlewares         |  ✓   |      ✓      | Add custom logic around core components operations.                                    |
-| Stream enrichers    |      |      ✓      | Modify or enhance events going through `EventStore` and `EventBus`.                    |
+| Component                 | Core | Application | Role                                                                                     |
+|---------------------------|:----:|:-----------:|------------------------------------------------------------------------------------------|
+| Events                    |      |      ✓      | Represent facts that have occurred within the system.                                    |
+| Models                    |      |      ✓      | Replay events to hold current state and make decisions that record new events.           |
+| Queries                   |      |      ✓      | Select the past events relevant to a decision.                                           |
+| `EventStore`              |  ✓   |             | Loads models, stores their changes, publishes new events and reads committed events.     |
+| Event store adapters      |  ✓   |             | Store events as an append-only, queryable log (SQLite or in memory).                     |
+| `EventNameMapper`         |  ✓   |             | Converts event classes to stored event names and back.                                   |
+| Metadata providers        |  ✓   |      ✓      | Provide the metadata of each new event, such as a correlation ID or a tenant.            |
+| `EventBus`                |  ✓   |             | Delivers published events to event handlers.                                             |
+| Event handlers            |      |      ✓      | Respond to events to update projections or trigger side effects.                         |
+| Projections               |      |      ✓      | Read-optimized views of the system's current state.                                      |
+| `ProjectionStore`         |  ✓   |             | Persists and retrieves projections (SQLite or in memory).                                |
+| Commands                  |      |      ✓      | Express an intention or request to perform an operation on the system.                   |
+| Command handlers          |      |      ✓      | Contain the logic to process commands and update the system accordingly.                 |
+| `Dispatcher`              |  ✓   |             | Routes commands to their respective handlers.                                            |
+| `Serializer`              |  ✓   |             | Handles the serialization and deserialization of events and projections.                 |
+| Middlewares               |  ✓   |      ✓      | Add custom logic around the operations of core components.                               |
+| `Testing` helpers         |  ✓   |             | Provide PHPUnit helpers to test models and use cases.                                    |
+| Model and use case tests  |      |      ✓      | Check decisions of models, and complete use cases from the command to the projections.  |
 
 ## Understanding how it works
 
@@ -43,12 +41,13 @@ and read side operate independently, connected only through events.
 When you execute a command, here's what happens:
 
 1. **Command dispatch**: The `Dispatcher` receives a command and routes it to the registered command handler
-2. **Query building**: The handler builds a query to determine which events are needed by the model
-3. **Event loading**: The `Repository` fetches matching events from the `EventStore`
-4. **State reconstruction**: Events are replayed into the model to rebuild its current state
-5. **Business decision**: The model executes business logic and records new events
-6. **Event persistence**: The `Repository` appends new events to the `EventStore`
-7. **Event publishing**: New events are published to the `EventBus`
+2. **Query building**: The handler builds a query to select the events the decision depends on
+3. **Model loading**: The `EventStore` reads the matching events, creates the model and replays the events into it
+4. **Business decision**: The model executes business logic and records new events
+5. **Coverage check**: The `EventStore` checks that every new event matches the query the model was loaded with
+6. **Event persistence**: The `EventStore` appends the new events, unless an event matching the query was stored since
+   the model was loaded
+7. **Event publishing**: The new events are published to the `EventBus`
 
 ### Read side flow
 
@@ -66,18 +65,21 @@ domain logic.
 
 Backslash provides two mechanisms for extending functionality:
 
-**Middlewares** wrap core operations (command dispatch, event storage, projection updates) to add cross-cutting concerns
-like logging, validation, or transactions.
+**Middlewares** wrap core operations (command dispatch, model loading and storage, event publishing, projection
+updates) to add cross-cutting concerns like logging, validation, or transactions.
 
-**Stream enrichers** modify events as they flow through the system, adding metadata such as correlation IDs, user
-context, or timestamps.
+**Metadata providers** give each new event its metadata when a model records it, such as a correlation ID, the current
+user or a tenant.
 
 ## Handling concurrency
 
-Backslash uses optimistic concurrency control to prevent race conditions when writing events to the EventStore. The
-`PdoEventStoreAdapter` enforces this using a conditional append in SQL that checks the expected number of events in a
-stream before appending new ones. If another process has modified the stream in the meantime, a concurrency exception is
-thrown, allowing you to retry the operation with the latest state.
+Backslash uses optimistic concurrency control. When a model is loaded, the `EventStore` remembers the query and the
+position of the last event in the whole event store. When the model's changes are stored, the append is conditional:
+it fails if an event matching the query was stored after that position. In that case, nothing is written and a
+`ConcurrencyException` is thrown, allowing you to retry the operation with the latest state.
+
+Because the condition is the query itself, two decisions conflict only when they depend on the same events. Unrelated
+decisions never block each other, even when they write at the same time.
 
 ## What's not included
 
@@ -86,6 +88,7 @@ Backslash focuses exclusively on event sourcing and CQRS infrastructure. It inte
 - HTTP routing or web framework components
 - User interface frameworks or templating
 - Process managers or sagas for long-running workflows
+- Asynchronous consumers and checkpoint storage (the event store provides the reads they need)
 - Message queue integration (though you can add this via middleware)
 - Authentication or authorization mechanisms
 - Database migration tools
