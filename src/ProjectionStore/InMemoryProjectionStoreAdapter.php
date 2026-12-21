@@ -41,7 +41,7 @@ final class InMemoryProjectionStoreAdapter implements AdapterInterface
             $this->projections[$class][$id] = $projection;
         }
         foreach ($unit->getRemoved() as $descriptor) {
-            unset($this->projections[$descriptor->getClass()][$descriptor->getId()]);
+            unset($this->projections[$descriptor->class][$descriptor->id]);
         }
     }
 

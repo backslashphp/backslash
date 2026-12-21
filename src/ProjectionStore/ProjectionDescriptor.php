@@ -9,12 +9,16 @@ use Backslash\Projection\ProjectionInterface;
 /**
  * Identifies a projection by its identifier and class, without the projection itself, for example to remove it.
  */
-final class ProjectionDescriptor
+final readonly class ProjectionDescriptor
 {
-    private string $id;
+    public string $id;
 
-    private string $class;
+    /** @var class-string<ProjectionInterface> */
+    public string $class;
 
+    /**
+     * @param class-string<ProjectionInterface> $class
+     */
     public function __construct(string $id, string $class)
     {
         $this->id = $id;
@@ -32,15 +36,5 @@ final class ProjectionDescriptor
     public function getKey(): string
     {
         return $this->id . '-' . $this->class;
-    }
-
-    public function getId(): string
-    {
-        return $this->id;
-    }
-
-    public function getClass(): string
-    {
-        return $this->class;
     }
 }

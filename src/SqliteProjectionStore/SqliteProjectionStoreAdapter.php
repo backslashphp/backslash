@@ -108,7 +108,7 @@ final class SqliteProjectionStoreAdapter implements AdapterInterface
             $this->store($projection);
         }
         foreach ($unit->getRemoved() as $descriptor) {
-            $this->remove($descriptor->getId(), $descriptor->getClass());
+            $this->remove($descriptor->id, $descriptor->class);
         }
     }
 
