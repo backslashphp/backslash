@@ -116,8 +116,9 @@ EventBus.publish() → EventHandlers (Projectors)
 **`Clock/`** - Time management
 - `Clock.php` - PSR Clock interface implementation
 
-**`StreamEnricher/`** - Event enrichment
-- `StreamEnricherInterface.php` - Adds metadata to events
+**`MetadataProvider/`** - Metadata of new events
+- `MetadataProviderInterface.php` - Provides the metadata of an event when the model records it
+- `EmptyMetadataProvider.php` - Default provider, returns empty metadata
 
 #### Middleware
 
@@ -608,20 +609,23 @@ Projections are updated immediately within the same transaction as command execu
 
 Ability to rebuild projections from scratch by replaying historical events.
 
-### 3. Stream Enrichment
+### 3. Metadata Providers
 
-Enrich events with contextual metadata (correlation IDs, user context) as they flow through the system.
+Add contextual metadata (correlation IDs, tenant) to each new event. Providers compose by decoration.
 
 ```php
-class CorrelationIdEnricher implements StreamEnricherInterface
+final class CorrelationIdMetadataProvider implements MetadataProviderInterface
 {
-    public function enrich(RecordedEventStream $stream): RecordedEventStream
+    private MetadataProviderInterface $inner;
+
+    public function __construct(MetadataProviderInterface $inner)
     {
-        return $stream->map(function (RecordedEvent $event) {
-            return $event->withMetadata(
-                $event->metadata->with('correlationId', $this->generateId())
-            );
-        });
+        $this->inner = $inner;
+    }
+
+    public function provide(EventInterface $event): Metadata
+    {
+        return $this->inner->provide($event)->with('correlationId', $this->generateId());
     }
 }
 ```
