@@ -67,7 +67,7 @@ class StudentCommandHandler implements HandlerInterface
     use HandleCommandTrait;
 
     public function __construct(
-        private RepositoryInterface $repository,
+        private EventStoreInterface $eventStore,
     ) {
     }
 
@@ -76,28 +76,29 @@ class StudentCommandHandler implements HandlerInterface
     ): void {
         $query = StudentRegistrationModel::buildQuery($command->studentId);
         
-        $model = $this->repository->loadModel(
+        $model = $this->eventStore->loadModel(
             StudentRegistrationModel::class,
             $query
         );
         
         $model->register($command->studentId, $command->name);
         
-        $this->repository->storeChanges($model);
+        $this->eventStore->storeChanges($model);
     }
 }
 ```
 
-The trait looks for methods named by prefixing `handle` to the command's short class name.
+The trait looks for methods named by prefixing `handle` to the command's short class name. If the method does not
+exist, it throws a `HandlerMethodNotFoundException`.
 
 ## The command handler workflow
 
 A common pattern for command handlers working with models follows these steps:
 
 1. **Build the query** to load relevant events
-2. **Load the model** from the Repository
+2. **Load the model** from the `EventStore`
 3. **Execute business logic** by calling decision methods
-4. **Persist changes** back to the Repository
+4. **Store changes** through the `EventStore`
 
 ```php
 protected function handleChangeCourseCapacityCommand(
@@ -107,7 +108,7 @@ protected function handleChangeCourseCapacityCommand(
     $query = CourseCapacityModel::buildQuery($command->courseId);
     
     // 2. Load model
-    $model = $this->repository->loadModel(
+    $model = $this->eventStore->loadModel(
         CourseCapacityModel::class,
         $query
     );
@@ -116,12 +117,12 @@ protected function handleChangeCourseCapacityCommand(
     $model->change($command->capacity);
     
     // 4. Persist changes
-    $this->repository->storeChanges($model);
+    $this->eventStore->storeChanges($model);
 }
 ```
 
-The Repository handles event replay, concurrency checks, event persistence, and event publishing. Command handlers
-coordinate operations.
+The `EventStore` handles event replay, the coverage and concurrency checks, event persistence, and event publishing.
+Command handlers coordinate operations.
 
 However, command handlers are not limited to working with models. They can perform any operation needed to fulfill the
 command's intent. For example, a handler might call external services, send notifications, or perform system operations:
@@ -171,6 +172,8 @@ $dispatcher->registerHandler(
     new HandlerProxy(fn() => $container->get(StudentCommandHandler::class))
 );
 ```
+
+Dispatching a command without a registered handler throws a `CommandHandlerNotFoundException`.
 
 ## Adding middleware
 

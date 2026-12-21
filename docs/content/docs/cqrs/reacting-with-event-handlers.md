@@ -13,13 +13,18 @@ Event handlers implement `EventHandlerInterface`:
 ```php
 interface EventHandlerInterface
 {
-    public function handle(RecordedEvent $recordedEvent): void;
+    public function handle(PendingEvent $event): void;
 }
 ```
+
+Event handlers run before the events are committed, in the same transaction, so the envelope has no position in the
+event store. A consumer that needs positions reads the event store after the commit (see
+[Reading the Event Store](/docs/event-sourcing/reading-the-event-store/)).
 
 Use `EventHandlerTrait` to automatically route events to methods based on class names:
 
 ```php
+use Backslash\Event\PendingEvent;
 use Backslash\EventBus\EventHandlerInterface;
 use Backslash\EventBus\EventHandlerTrait;
 
@@ -34,7 +39,7 @@ class NotificationHandler implements EventHandlerInterface
 
     private function handleStudentSubscribedToCourseEvent(
         StudentSubscribedToCourseEvent $event,
-        RecordedEvent $recordedEvent,
+        PendingEvent $envelope,
     ): void {
         $this->mailer->send(
             to: $event->studentId,
@@ -45,8 +50,9 @@ class NotificationHandler implements EventHandlerInterface
 }
 ```
 
-The trait looks for methods named by prefixing `handle` to the event's short class name. It automatically extracts the
-domain event from the `RecordedEvent` wrapper and passes both to the handler method.
+The trait looks for methods named by prefixing `handle` to the event's short class name. It passes the domain event and
+its `PendingEvent` envelope to the handler method. If the method does not exist, it throws a
+`HandlerMethodNotFoundException`.
 
 ## Handler method signature
 
@@ -55,7 +61,7 @@ Handler methods follow this pattern:
 ```php
 private function handleSomeEvent(
     SomeEvent $event,
-    RecordedEvent $recordedEvent,
+    PendingEvent $envelope,
 ): void {
     // Handler logic
 }
@@ -65,24 +71,24 @@ Requirements:
 
 - Method must be `private` (or `protected` if creating an abstract base handler class)
 - First parameter is the domain event with full type information
-- Second parameter is the `RecordedEvent` wrapper (optional)
+- Second parameter is the `PendingEvent` envelope (optional)
 - Must return `void`
 
-The `RecordedEvent` provides access to metadata and the recording timestamp. Most handlers only need the domain event;
-use the second parameter when you need metadata like correlation IDs or user context:
+The `PendingEvent` envelope gives access to the event's metadata and to the time it was stored. Most handlers only need
+the domain event; use the second parameter when you need metadata like correlation IDs or user context:
 
 ```php
 private function handleStudentSubscribedToCourseEvent(
     StudentSubscribedToCourseEvent $event,
-    RecordedEvent $recordedEvent,
+    PendingEvent $envelope,
 ): void {
-    $correlationId = $recordedEvent->getMetadata()->get('correlation_id');
+    $correlationId = $envelope->metadata->get('correlation_id');
     
     $this->logger->info('Student subscribed to course', [
         'correlation_id' => $correlationId,
         'student_id' => $event->studentId,
         'course_id' => $event->courseId,
-        'timestamp' => $recordedEvent->getRecordTime()->format('Y-m-d H:i:s'),
+        'timestamp' => $envelope->time->format('Y-m-d H:i:s'),
     ]);
 }
 ```
@@ -117,22 +123,20 @@ once per event to avoid duplicates.
 ```php
 class EventLoggingHandler implements EventHandlerInterface
 {
-    use EventHandlerTrait;
-
     public function __construct(
         private LoggerInterface $logger,
     ) {
     }
 
-    public function handle(RecordedEvent $recordedEvent): void
+    public function handle(PendingEvent $envelope): void
     {
-        $event = $recordedEvent->getEvent();
+        $event = $envelope->event;
 
         $this->logger->info('Event published', [
             'event_type' => $event::class,
             'event_data' => $event->toArray(),
-            'recorded_at' => $recordedEvent->getRecordTime()->format('Y-m-d H:i:s'),
-            'metadata' => $recordedEvent->getMetadata()->toArray(),
+            'stored_at' => $envelope->time->format('Y-m-d H:i:s'),
+            'metadata' => $envelope->metadata->toArray(),
         ]);
     }
 }
@@ -158,7 +162,7 @@ class CourseNotificationHandler implements EventHandlerInterface
 
     private function handleCourseDefinedEvent(
         CourseDefinedEvent $event,
-        RecordedEvent $recordedEvent,
+        PendingEvent $envelope,
     ): void {
         $this->logger->info('New course defined', [
             'course_id' => $event->courseId,
@@ -168,7 +172,7 @@ class CourseNotificationHandler implements EventHandlerInterface
 
     private function handleCourseCapacityChangedEvent(
         CourseCapacityChangedEvent $event,
-        RecordedEvent $recordedEvent,
+        PendingEvent $envelope,
     ): void {
         $this->mailer->sendToAdmins(
             subject: 'Course Capacity Changed',
@@ -178,7 +182,7 @@ class CourseNotificationHandler implements EventHandlerInterface
 
     private function handleStudentSubscribedToCourseEvent(
         StudentSubscribedToCourseEvent $event,
-        RecordedEvent $recordedEvent,
+        PendingEvent $envelope,
     ): void {
         $this->mailer->send(
             to: $event->studentId,
@@ -242,7 +246,7 @@ Event handlers can choose how to handle errors based on the operation's critical
 ```php
 private function handleCourseDefinedEvent(
     CourseDefinedEvent $event,
-    RecordedEvent $recordedEvent,
+    PendingEvent $envelope,
 ): void {
     $list = $this->getList();
     $list->defineCourse($event->courseId, $event->name, $event->capacity);
@@ -257,7 +261,7 @@ private function handleCourseDefinedEvent(
 ```php
 private function handleStudentSubscribedToCourseEvent(
     StudentSubscribedToCourseEvent $event,
-    RecordedEvent $recordedEvent,
+    PendingEvent $envelope,
 ): void {
     try {
         $this->mailer->send(
@@ -292,7 +296,7 @@ processing.
 **Catch non-critical failures.** For optional operations like notifications, catch exceptions and log them without
 blocking the event flow.
 
-**Use metadata when needed.** Access the `RecordedEvent` parameter to retrieve correlation IDs, timestamps, or other
+**Use metadata when needed.** Access the `PendingEvent` parameter to retrieve correlation IDs, timestamps, or other
 metadata for logging and tracing.
 
 Event handlers are essential for the read side of your CQRS architecture. The most common use of event handlers is

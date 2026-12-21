@@ -256,8 +256,8 @@ underlying storage mechanism.
 
 Backslash provides two built-in adapters:
 
-- **PdoProjectionStoreAdapter**: For PDO-compatible databases (MySQL, SQLite); suitable for production use
-- **InMemoryProjectionStoreAdapter**: In-memory storage; useful for testing with the `Scenario` component
+- **SqliteProjectionStoreAdapter**: Stores projections in a SQLite database; suitable for production use
+- **InMemoryProjectionStoreAdapter**: In-memory storage; useful for tests and demos
 
 Developers can build custom adapters for other storage engines like MongoDB, Redis, or even a file system by
 implementing the `AdapterInterface`.
@@ -267,27 +267,42 @@ implementing the `AdapterInterface`.
 Create a `ProjectionStore` instance with a storage adapter during your application's bootstrap:
 
 ```php
-$pdo = new PdoProxy(fn() => new PDO('mysql:host=localhost;dbname=myapp', 'user', 'pass'));
+use Backslash\ProjectionStore\ProjectionStore;
+use Backslash\Serializer\SerializeFunctionSerializer;
+use Backslash\Serializer\Serializer;
+use Backslash\SqliteProjectionStore\SqliteProjectionStoreAdapter;
+use Pdo\Sqlite;
+
+$pdo = new Sqlite('sqlite:' . __DIR__ . '/var/app.sqlite');
 $serializer = new Serializer(new SerializeFunctionSerializer());
 
-$adapter = new PdoProjectionStoreAdapter($pdo, $serializer, $config);
+$adapter = new SqliteProjectionStoreAdapter($pdo, $serializer);
 $projectionStore = new ProjectionStore($adapter);
 ```
 
-The `PdoProjectionStoreAdapter` requires:
+The `SqliteProjectionStoreAdapter` requires:
 
-- **PDO connection**: Database connection via `PdoProxy` or direct `PDO` instance
+- **SQLite connection**: a `Pdo\Sqlite` instance, which can be shared with the event store adapter
 - **Serializer**: Converts projections to/from storage format; `SerializeFunctionSerializer` uses PHP's native
   `serialize()` function
 
-For testing, use the `InMemoryProjectionStoreAdapter`:
+Call `setupDatabase()` once, for example in an installation script, to create the `projection_store` table. It does
+nothing if the table already exists:
+
+```php
+$adapter->setupDatabase();
+```
+
+Each projection is stored as one row, identified by its class and its ID: storing a projection again replaces it.
+
+For tests and demos, use the `InMemoryProjectionStoreAdapter`:
 
 ```php
 $adapter = new InMemoryProjectionStoreAdapter();
 $projectionStore = new ProjectionStore($adapter);
 ```
 
-This adapter stores projections in memory, making it fast and isolated for test scenarios.
+This adapter stores projections in memory, making it fast and isolated for tests.
 
 ## Committing the ProjectionStore
 
@@ -297,6 +312,36 @@ its own request lifecycle that commit belongs.
 
 For a typical web application, the simplest place is a PSR-15 middleware executed just before the response is
 returned to the client:
+
+```php
+use Backslash\ProjectionStore\ProjectionStoreInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+final class CommitProjectionsMiddleware implements MiddlewareInterface
+{
+    private ProjectionStoreInterface $projectionStore;
+
+    public function __construct(ProjectionStoreInterface $projectionStore)
+    {
+        $this->projectionStore = $projectionStore;
+    }
+
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        try {
+            $response = $handler->handle($request);
+            $this->projectionStore->commit();
+            return $response;
+        } catch (\Throwable $e) {
+            $this->projectionStore->rollback();
+            throw $e;
+        }
+    }
+}
+```
 
 ```php
 use Psr\Http\Message\ResponseInterface;
@@ -348,7 +393,7 @@ class CourseProjector implements EventHandlerInterface
 
     private function handleCourseDefinedEvent(
         CourseDefinedEvent $event,
-        RecordedEvent $recordedEvent,
+        PendingEvent $envelope,
     ): void {
         $projection = new CourseProjection(
             $event->courseId,
@@ -361,7 +406,7 @@ class CourseProjector implements EventHandlerInterface
 
     private function handleCourseCapacityChangedEvent(
         CourseCapacityChangedEvent $event,
-        RecordedEvent $recordedEvent,
+        PendingEvent $envelope,
     ): void {
         try {
             $projection = $this->projections->find(
@@ -400,6 +445,10 @@ public function handle(ServerRequestInterface $request): ResponseInterface
     return new JsonResponse($projection);
 }
 ```
+
+The `ProjectionStore` finds a projection by its ID. To list entities, for example every course open for subscription,
+build a list projection with a known ID, such as `OpenCoursesProjection` with the ID `open-courses`, and keep it up to
+date in a projector, or feed a search index.
 
 This separation between write operations (commands updating models) and read operations (queries fetching projections)
 is the essence of CQRS.
