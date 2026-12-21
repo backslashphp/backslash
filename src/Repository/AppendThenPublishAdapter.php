@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Backslash\Repository;
 
+use Backslash\Event\NewEvent;
+use Backslash\Event\RecordedEvent;
+use Backslash\Event\RecordedEventStream;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\EventStore\Query\Query;
 use Backslash\Model\ModelInterface;
+use DateTimeImmutable;
 use WeakMap;
 
 final class AppendThenPublishAdapter implements AdapterInterface
@@ -41,7 +45,9 @@ final class AppendThenPublishAdapter implements AdapterInterface
         $storedEvents = $this->eventStore->fetch($query);
         /** @var ModelInterface $model */
         $model = new $modelClass();
-        $model->applyEvents($storedEvents);
+        foreach ($storedEvents as $recordedEvent) {
+            $model->applyEvent($recordedEvent->getEvent(), $recordedEvent->getMetadata());
+        }
         $this->loaded[$model] = [$query, $storedEvents->getHighestSequence()];
         return $model;
     }
@@ -52,7 +58,11 @@ final class AppendThenPublishAdapter implements AdapterInterface
             throw ModelNotLoadedException::forModel($model);
         }
         [$query, $expectedSequence] = $this->loaded[$model];
-        $newEvents = $model->getChanges();
+        $recordTime = new DateTimeImmutable();
+        $newEvents = new RecordedEventStream(...array_map(
+            fn (NewEvent $newEvent): RecordedEvent => RecordedEvent::create($newEvent->event, $newEvent->metadata, $recordTime),
+            $model->getChanges()->events,
+        ));
         $model->clearChanges();
         $this->eventStore->append($newEvents, $query, $expectedSequence);
         $this->eventBus->publish($newEvents);

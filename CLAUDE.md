@@ -24,7 +24,7 @@ Unlike traditional Event Sourcing approaches based on predefined aggregates, Bac
 
 ```
 Command → Dispatcher → Handler → Repository.loadModel(Query)
-→ EventStore → Model.applyEvents() → Business Logic → Model.record()
+→ EventStore → Model.applyEvent() (each event) → Business Logic → Model.record()
 → Repository.storeChanges() → EventStore.append() → EventBus.publish()
 ```
 
@@ -208,7 +208,8 @@ class Student extends AbstractModel
 - Extend `AbstractModel`
 - Rebuilt from events for each decision (not persisted)
 - Two types of methods:
-  - `apply{EventName}()` - pure state transitions
+  - `apply{EventName}(Event $event, Metadata $metadata)` - pure state transitions; the metadata parameter is optional
+    and receives the same metadata when recording and during the replay
   - Public methods - business logic that records events
 - Use `$this->record()` to create new events
 
@@ -395,8 +396,10 @@ $stream = $eventStore->fetch($query);
 // Create empty model
 $student = new Student();
 
-// Replay all events
-$student->applyEvents($stream);
+// Replay all events, one at a time, with their metadata
+foreach ($stream as $recordedEvent) {
+    $student->applyEvent($recordedEvent->getEvent(), $recordedEvent->getMetadata());
+}
 
 // Model is now in current state
 ```

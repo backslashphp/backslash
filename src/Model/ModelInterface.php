@@ -4,22 +4,34 @@ declare(strict_types=1);
 
 namespace Backslash\Model;
 
-use Backslash\Event\RecordedEventStream;
+use Backslash\Event\EventInterface;
+use Backslash\Event\Metadata;
+use Backslash\Event\NewEvents;
+use Backslash\MetadataProvider\MetadataProviderInterface;
 
+/**
+ * A model is created by the event store with `new $modelClass()`, without arguments.
+ */
 interface ModelInterface
 {
     /**
-     * Returns new events recorded after the model was loaded.
+     * Receives the provider of the metadata of new events. The event store calls it when it creates the model, before
+     * the replay. A model that records its events without a provider may ignore it.
      */
-    public function getChanges(): RecordedEventStream;
+    public function setMetadataProvider(MetadataProviderInterface $metadataProvider): void;
 
     /**
-     * Clears new events recorded after the model was loaded.
+     * Applies one past event to the model's state, during the replay.
+     */
+    public function applyEvent(EventInterface $event, Metadata $metadata): void;
+
+    /**
+     * Returns the events recorded since the model was created, in the order they were recorded.
+     */
+    public function getChanges(): NewEvents;
+
+    /**
+     * Forgets the events recorded since the model was created.
      */
     public function clearChanges(): void;
-
-    /**
-     * Rebuilds the model's current state from an event stream.
-     */
-    public function applyEvents(RecordedEventStream $stream): void;
 }
