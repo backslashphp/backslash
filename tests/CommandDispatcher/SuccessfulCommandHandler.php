@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Backslash\CommandDispatcher;
 
-class SuccessfulCommandHandler implements HandlerInterface
+class SuccessfulCommandHandler implements CommandHandlerInterface
 {
-    use HandleCommandTrait;
+    use CommandHandlerTrait;
 
     public static function getHandledCommandClasses(): array
     {

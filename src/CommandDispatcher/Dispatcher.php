@@ -61,7 +61,7 @@ final class Dispatcher implements DispatcherInterface
      *
      * @param class-string $commandClass
      */
-    public function registerHandler(string $commandClass, HandlerInterface $handler): void
+    public function registerHandler(string $commandClass, CommandHandlerInterface $handler): void
     {
         $this->router->registerHandler($commandClass, $handler);
     }

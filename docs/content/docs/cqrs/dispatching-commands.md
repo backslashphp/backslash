@@ -47,24 +47,24 @@ StudentCourseCommand
 
 ## Creating command handlers
 
-Command handlers implement `HandlerInterface`:
+Command handlers implement `CommandHandlerInterface`:
 
 ```php
-interface HandlerInterface
+interface CommandHandlerInterface
 {
     public function handle(object $command): void;
 }
 ```
 
-Use `HandleCommandTrait` to automatically route commands to methods based on class names:
+Use `CommandHandlerTrait` to automatically route commands to methods based on class names:
 
 ```php
-use Backslash\CommandDispatcher\HandlerInterface;
-use Backslash\CommandDispatcher\HandleCommandTrait;
+use Backslash\CommandDispatcher\CommandHandlerInterface;
+use Backslash\CommandDispatcher\CommandHandlerTrait;
 
-class StudentCommandHandler implements HandlerInterface
+class StudentCommandHandler implements CommandHandlerInterface
 {
-    use HandleCommandTrait;
+    use CommandHandlerTrait;
 
     public function __construct(
         private EventStoreInterface $eventStore,
@@ -128,9 +128,9 @@ However, command handlers are not limited to working with models. They can perfo
 command's intent. For example, a handler might call external services, send notifications, or perform system operations:
 
 ```php
-class SystemCommandHandler implements HandlerInterface
+class SystemCommandHandler implements CommandHandlerInterface
 {
-    use HandleCommandTrait;
+    use CommandHandlerTrait;
 
     public function __construct(
         private MailerInterface $mailer,
@@ -169,7 +169,7 @@ Register command handlers with the Dispatcher during application bootstrap:
 ```php
 $dispatcher->registerHandler(
     RegisterStudentCommand::class,
-    new HandlerProxy(fn() => $container->get(StudentCommandHandler::class))
+    new CommandHandlerProxy(fn() => $container->get(StudentCommandHandler::class))
 );
 ```
 

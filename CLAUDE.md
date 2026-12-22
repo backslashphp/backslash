@@ -45,9 +45,9 @@ One directory per component, under the `Backslash\` namespace.
 
 **`CommandDispatcher/`** - Routes commands to handlers
 - `Dispatcher.php` - Main dispatcher with middleware support; `Router.php` is its internal last link
-- `HandlerInterface.php` - Contract for command handlers
-- `HandleCommandTrait.php` - Auto-routes to `handle{CommandShortName}` methods, throws `HandlerMethodNotFoundException`
-- `HandlerProxy.php` - Lazy-loads handlers
+- `CommandHandlerInterface.php` - Contract for command handlers
+- `CommandHandlerTrait.php` - Auto-routes to `handle{CommandShortName}` methods, throws `HandlerMethodNotFoundException`
+- `CommandHandlerProxy.php` - Lazy-loads handlers
 - `CommandHandlerNotFoundException.php` - Thrown when a command is dispatched without a registered handler
 
 **`Model/`** - Base classes for models
@@ -370,9 +370,9 @@ $eventStore->addMiddleware(new SqliteTransactionEventStoreMiddleware($pdo));
 Auto-routing of commands and events to appropriate methods.
 
 ```php
-class StudentCommandHandler implements HandlerInterface
+class StudentCommandHandler implements CommandHandlerInterface
 {
-    use HandleCommandTrait;
+    use CommandHandlerTrait;
 
     // Automatically routed for RegisterStudentCommand
     private function handleRegisterStudentCommand(RegisterStudentCommand $command): void
@@ -764,7 +764,7 @@ Extend `AbstractModel` in the domain
 Use `new Query(...)` with `EventClass`, `Identifier`, and `Metadata` filters, chaining `->or(...)` for extra items, in the domain
 
 ### To create a command handler
-Implement `HandlerInterface` with `HandleCommandTrait`
+Implement `CommandHandlerInterface` with `CommandHandlerTrait`
 
 ### To create an event handler (projector)
 Implement `EventHandlerInterface` with `EventHandlerTrait`

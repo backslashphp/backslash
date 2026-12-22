@@ -7,7 +7,7 @@ namespace Backslash\CommandDispatcher;
 use LogicException;
 
 /**
- * A handler using HandleCommandTrait received a command, but has no handle{CommandName}() method for it.
+ * A handler using CommandHandlerTrait received a command, but has no handle{CommandName}() method for it.
  */
 final class HandlerMethodNotFoundException extends LogicException
 {

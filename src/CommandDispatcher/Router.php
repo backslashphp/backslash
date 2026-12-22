@@ -11,7 +11,7 @@ namespace Backslash\CommandDispatcher;
  */
 final class Router implements DispatcherInterface
 {
-    /** @var array<string, HandlerInterface> */
+    /** @var array<string, CommandHandlerInterface> */
     private array $map = [];
 
     public function dispatch(object $command): void
@@ -23,7 +23,7 @@ final class Router implements DispatcherInterface
         $handler->handle($command);
     }
 
-    public function registerHandler(string $commandClass, HandlerInterface $handler): void
+    public function registerHandler(string $commandClass, CommandHandlerInterface $handler): void
     {
         $this->map[$commandClass] = $handler;
     }

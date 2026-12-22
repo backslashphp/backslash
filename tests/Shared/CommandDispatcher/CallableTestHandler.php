@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Backslash\Shared\CommandDispatcher;
 
-use Backslash\CommandDispatcher\HandlerInterface;
+use Backslash\CommandDispatcher\CommandHandlerInterface;
 
-class CallableTestHandler implements HandlerInterface
+class CallableTestHandler implements CommandHandlerInterface
 {
     public function __construct(
         private ?\Closure $callback = null,

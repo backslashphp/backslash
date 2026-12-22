@@ -137,7 +137,7 @@ foreach ($commandHandlerClasses as $handlerClass) {
     foreach ($commands as $commandClass) {
         $container->get(DispatcherInterface::class)->registerHandler(
             $commandClass,
-            new HandlerProxy(fn () => $container->get($handlerClass))
+            new CommandHandlerProxy(fn () => $container->get($handlerClass))
         );
     }
 }
@@ -185,18 +185,18 @@ if (!$isRebuildMode) {
 This discovery approach requires maintaining only a list of handler classes rather than complete mappings, reducing
 duplication since each handler already declares what it handles.
 
-## Using HandlerProxy and EventHandlerProxy
+## Using CommandHandlerProxy and EventHandlerProxy
 
 Backslash provides proxy classes that defer handler instantiation:
 
-**HandlerProxy** for command handlers:
+**CommandHandlerProxy** for command handlers:
 
 ```php
-use Backslash\CommandDispatcher\HandlerProxy;
+use Backslash\CommandDispatcher\CommandHandlerProxy;
 
 $dispatcher->registerHandler(
     DefineCourseCommand::class,
-    new HandlerProxy(fn () => $container->get(CourseCommandHandler::class))
+    new CommandHandlerProxy(fn () => $container->get(CourseCommandHandler::class))
 );
 ```
 
@@ -219,7 +219,7 @@ The boot process registers command handlers with the dispatcher:
 
 ```php
 use Backslash\CommandDispatcher\DispatcherInterface;
-use Backslash\CommandDispatcher\HandlerProxy;
+use Backslash\CommandDispatcher\CommandHandlerProxy;
 
 /** @var DispatcherInterface $dispatcher */
 $dispatcher = $container->get(DispatcherInterface::class);
@@ -228,7 +228,7 @@ foreach (COMMAND_HANDLERS as $handlerClass => $commandClasses) {
     foreach ($commandClasses as $commandClass) {
         $dispatcher->registerHandler(
             $commandClass,
-            new HandlerProxy(fn () => $container->get($handlerClass))
+            new CommandHandlerProxy(fn () => $container->get($handlerClass))
         );
     }
 }

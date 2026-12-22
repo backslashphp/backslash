@@ -18,7 +18,7 @@ declare(strict_types=1);
 namespace MyApp;
 
 use Backslash\CommandDispatcher\DispatcherInterface;
-use Backslash\CommandDispatcher\HandlerProxy;
+use Backslash\CommandDispatcher\CommandHandlerProxy;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventBus\EventHandlerProxy;
 use Psr\Container\ContainerInterface;
@@ -78,7 +78,7 @@ return (function (): ContainerInterface {
         foreach ($commandClasses as $commandClass) {
             $container->get(DispatcherInterface::class)->registerHandler(
                 $commandClass,
-                new HandlerProxy(fn () => $container->get($handlerClass))
+                new CommandHandlerProxy(fn () => $container->get($handlerClass))
             );
         }
     }

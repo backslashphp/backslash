@@ -8,15 +8,15 @@ namespace Backslash\CommandDispatcher;
  * Creates the real handler on the first command it handles, so that registering handlers does not instantiate them
  * and their dependencies.
  */
-final class HandlerProxy implements HandlerInterface
+final class CommandHandlerProxy implements CommandHandlerInterface
 {
     /** @var callable */
     private $resolver;
 
-    private ?HandlerInterface $handler = null;
+    private ?CommandHandlerInterface $handler = null;
 
     /**
-     * @param callable(): HandlerInterface $resolver Called once, to create the real handler.
+     * @param callable(): CommandHandlerInterface $resolver Called once, to create the real handler.
      */
     public function __construct(callable $resolver)
     {
