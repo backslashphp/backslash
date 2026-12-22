@@ -637,7 +637,8 @@ $this->runUseCases(
 
 ### 1. Synchronous Projections
 
-Projections are updated immediately within the same transaction as command execution, guaranteeing read-your-writes consistency.
+Projections are updated synchronously, before the command completes, so they can be committed in the same transaction as
+the events, ensuring read-your-writes consistency.
 
 ### 2. Event Replay and Rebuilding
 

@@ -24,8 +24,8 @@ fetch exactly what you need.
 **Built-in persistence.** SQLite adapters for storing events and projections are included, along with in-memory
 adapters for tests and demos. Other storage can be added by implementing an adapter interface.
 
-**Synchronous projections.** Projections are updated immediately within the same transaction as command execution,
-ensuring read-your-writes consistency.
+**Synchronous projections.** Projections are updated synchronously, before the command completes, so they can be
+committed in the same transaction as the events, ensuring read-your-writes consistency.
 
 **Framework agnostic.** Works with any PHP framework or runs standalone. Use it with Laravel, Symfony, Slim, or your own
 custom setup.

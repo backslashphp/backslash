@@ -17,8 +17,9 @@ interface EventHandlerInterface
 }
 ```
 
-Event handlers run before the events are committed, in the same transaction, so the envelope has no position in the
-event store. A consumer that needs positions reads the event store after the commit (see
+Event handlers run synchronously, as soon as the event store has appended the events and possibly before they are
+committed, so the envelope has no position in the event store. A consumer that needs positions reads the event store
+after the commit (see
 [Reading the Event Store](/docs/event-sourcing/reading-the-event-store/)).
 
 Use `EventHandlerTrait` to automatically route events to methods based on class names:
@@ -232,7 +233,7 @@ This synchronous execution ensures:
 
 - Projections are updated before the command completes
 - Exceptions propagate immediately
-- Read-your-writes consistency within the same transaction
+- Read-your-writes consistency: projections can be committed in the same transaction as the events
 
 Event handlers execute after events are persisted to the EventStore but before the command handler returns. This
 guarantees that projections reflect the latest state when the command completes successfully.
