@@ -16,26 +16,26 @@ final readonly class QueryItem
     /** @var list<class-string<EventInterface>> */
     public array $eventClasses;
 
-    /** @var list<Identifier> */
-    public array $identifiers;
+    /** @var list<Tag> */
+    public array $tags;
 
     /** @var list<Metadata> */
     public array $metadata;
 
-    public function __construct(EventClass|Identifier|Metadata $filter, EventClass|Identifier|Metadata ...$filters)
+    public function __construct(EventClass|Tag|Metadata $filter, EventClass|Tag|Metadata ...$filters)
     {
         $eventClasses = [];
-        $identifiers = [];
+        $tags = [];
         $metadata = [];
         foreach (array_values([$filter, ...$filters]) as $eachFilter) {
             match (true) {
                 $eachFilter instanceof EventClass => $eventClasses = [...$eventClasses, ...$eachFilter->classes],
-                $eachFilter instanceof Identifier => $identifiers[] = $eachFilter,
+                $eachFilter instanceof Tag => $tags[] = $eachFilter,
                 $eachFilter instanceof Metadata => $metadata[] = $eachFilter,
             };
         }
         $this->eventClasses = $eventClasses;
-        $this->identifiers = $identifiers;
+        $this->tags = $tags;
         $this->metadata = $metadata;
     }
 
@@ -44,11 +44,11 @@ final readonly class QueryItem
      * item, combined with OR.
      */
     #[NoDiscard]
-    public function with(EventClass|Identifier|Metadata $filter): self
+    public function with(EventClass|Tag|Metadata $filter): self
     {
         return match (true) {
             $filter instanceof EventClass => clone($this, ['eventClasses' => [...$this->eventClasses, ...$filter->classes]]),
-            $filter instanceof Identifier => clone($this, ['identifiers' => [...$this->identifiers, $filter]]),
+            $filter instanceof Tag => clone($this, ['tags' => [...$this->tags, $filter]]),
             $filter instanceof Metadata => clone($this, ['metadata' => [...$this->metadata, $filter]]),
         };
     }

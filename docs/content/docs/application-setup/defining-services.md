@@ -123,8 +123,8 @@ EventStoreInterface::class => function (ContainerInterface $c) {
 ```
 
 The `SqliteEventStoreAdapter` requires the SQLite connection, an event name mapper, and serializers for events and
-metadata. Identifiers are never read back: they are always recomputed from the event payload via
-`Event::getIdentifiers()`, so there's no identifiers serializer to configure.
+metadata. Tags are never read back: they are always recomputed from the event payload via `Event::getTags()`, so
+there's no tags serializer to configure.
 
 Registering `SqliteEventStoreAdapter::class` as its own service (rather than inlining it in the `EventStoreInterface`
 factory) lets installation scripts and test bootstraps resolve it directly to call `setupDatabase()`, which creates

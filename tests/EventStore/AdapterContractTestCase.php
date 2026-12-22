@@ -13,7 +13,7 @@ use Backslash\Event\SequencedEvent;
 use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\EventClass;
-use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Tag;
 use Backslash\EventStore\Query\Metadata as MetadataFilter;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -123,7 +123,7 @@ abstract class AdapterContractTestCase extends TestCase
         $this->expectException(ConcurrencyException::class);
         $this->append(
             new StudentNameChangedEvent('1', 'John', 'James'),
-            new AppendCondition(new Query(Identifier::is('studentId', '1'))),
+            new AppendCondition(new Query(Tag::is('studentId', '1'))),
         );
     }
 
@@ -135,7 +135,7 @@ abstract class AdapterContractTestCase extends TestCase
 
         $this->append(
             new StudentRegisteredEvent('1', 'John'),
-            new AppendCondition(new Query(Identifier::is('studentId', '1'))),
+            new AppendCondition(new Query(Tag::is('studentId', '1'))),
         );
 
         $this->addToAssertionCount(1);
@@ -149,7 +149,7 @@ abstract class AdapterContractTestCase extends TestCase
 
         $this->append(
             new StudentNameChangedEvent('1', 'John', 'James'),
-            new AppendCondition(new Query(Identifier::is('studentId', '1')), new SequencePosition(1)),
+            new AppendCondition(new Query(Tag::is('studentId', '1')), new SequencePosition(1)),
         );
 
         $this->addToAssertionCount(1);
@@ -161,7 +161,7 @@ abstract class AdapterContractTestCase extends TestCase
         $this->append(new StudentRegisteredEvent('1', 'John'), metadata: new Metadata()->with('tenantId', 'acme'));
         $condition = new AppendCondition(new Query(
             EventClass::in(StudentRegisteredEvent::class),
-            Identifier::is('studentId', '1'),
+            Tag::is('studentId', '1'),
             MetadataFilter::is('tenantId', 'other'),
         ));
 
@@ -182,7 +182,7 @@ abstract class AdapterContractTestCase extends TestCase
         try {
             $this->append(
                 new StudentRegisteredEvent('1', 'John'),
-                new AppendCondition(new Query(Identifier::is('courseId', 'A'))),
+                new AppendCondition(new Query(Tag::is('courseId', 'A'))),
             );
             $this->fail('The append should have failed.');
         } catch (ConcurrencyException) {
@@ -190,7 +190,7 @@ abstract class AdapterContractTestCase extends TestCase
 
         $this->append(
             new StudentRegisteredEvent('1', 'John'),
-            new AppendCondition(new Query(Identifier::is('studentId', '1'))),
+            new AppendCondition(new Query(Tag::is('studentId', '1'))),
         );
         $this->addToAssertionCount(1);
     }
@@ -292,7 +292,7 @@ abstract class AdapterContractTestCase extends TestCase
         $this->append(new StudentRegisteredEvent('2', 'Mary'));
         $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
 
-        $read = $this->adapter->readForDecision(new Query(Identifier::is('studentId', '1')));
+        $read = $this->adapter->readForDecision(new Query(Tag::is('studentId', '1')));
 
         $this->assertCount(1, $read->events);
         $this->assertEquals(new StudentRegisteredEvent('1', 'John'), $read->events->first()->event);
@@ -300,12 +300,12 @@ abstract class AdapterContractTestCase extends TestCase
     }
 
     #[Test]
-    public function a_decision_read_matches_one_value_of_a_multi_valued_identifier(): void
+    public function a_decision_read_matches_one_value_of_a_multi_valued_tag(): void
     {
         $this->append(new StudentPreferredColorChangedEvent('1', ['blue', 'green']));
         $this->append(new StudentPreferredColorChangedEvent('2', ['red']));
 
-        $read = $this->adapter->readForDecision(new Query(Identifier::is('colors', 'green')));
+        $read = $this->adapter->readForDecision(new Query(Tag::is('colors', 'green')));
 
         $this->assertCount(1, $read->events);
         $this->assertEquals(new StudentPreferredColorChangedEvent('1', ['blue', 'green']), $read->events->first()->event);
@@ -319,7 +319,7 @@ abstract class AdapterContractTestCase extends TestCase
         $this->append(new StudentNameChangedEvent('1', 'James', 'Jim'));
         $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
 
-        $read = $this->adapter->readForDecision(new Query(Identifier::is('studentId', '1')), onlyLatest: 2);
+        $read = $this->adapter->readForDecision(new Query(Tag::is('studentId', '1')), onlyLatest: 2);
 
         $this->assertEquals(
             [new StudentNameChangedEvent('1', 'James', 'Jim'), new StudentNameChangedEvent('1', 'John', 'James')],
@@ -347,7 +347,7 @@ abstract class AdapterContractTestCase extends TestCase
     {
         $this->append(new StudentRegisteredEvent('1', 'John'));
         $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
-        $query = new Query(Identifier::is('studentId', '1'));
+        $query = new Query(Tag::is('studentId', '1'));
         $read = $this->adapter->readForDecision($query);
 
         $this->append(new StudentNameChangedEvent('1', 'John', 'James'), new AppendCondition($query, $read->head));
@@ -405,7 +405,7 @@ abstract class AdapterContractTestCase extends TestCase
         $this->append(new CourseCreatedEvent('A', 'FR101', 'French 101'));
         $this->append(new StudentNameChangedEvent('1', 'John', 'James'));
 
-        $events = $this->adapter->fetch(new Query(Identifier::is('studentId', '1')), ReadOptions::forward());
+        $events = $this->adapter->fetch(new Query(Tag::is('studentId', '1')), ReadOptions::forward());
 
         $this->assertEquals([1, 3], $this->positions($events));
     }

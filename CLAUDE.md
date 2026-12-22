@@ -61,7 +61,7 @@ One directory per component, under the `Backslash\` namespace.
 - `EventInterface.php` - Base contract with serialization
 - `NewEvent.php` / `PendingEvent.php` / `SequencedEvent.php` - Envelopes for each stage of an event: recorded by a
   model (event and metadata), stored (plus the time), committed (plus the sequence position); each has a collection
-- `Identifiers.php` - Multi-entity identification for consistency boundaries; values are strings or lists of strings
+- `Tags.php` - Tags of an event, as in DCB: values by name, strings or lists of strings, for consistency boundaries
 - `Metadata.php` - Technical metadata, string values by key
 - `ToArrayTrait.php` - `toArray()`/`fromArray()` from the constructor parameters, using reflection
 
@@ -177,9 +177,9 @@ readonly class StudentRegistered implements EventInterface
         $this->name = $name;
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers(['studentId' => $this->studentId]);
+        return new Tags(['studentId' => $this->studentId]);
     }
 
 }
@@ -187,7 +187,7 @@ readonly class StudentRegistered implements EventInterface
 
 **Characteristics:**
 - Must implement `EventInterface`
-- Include `getIdentifiers()` for consistency boundaries
+- Include `getTags()` for consistency boundaries
 - Serializable via `toArray()/fromArray()`
 - Recommended to use `readonly` classes
 
@@ -235,28 +235,28 @@ class Student extends AbstractModel
 
 Define consistency boundaries dynamically. Queries follow the [Dynamic Consistency Boundary](https://dcb.events/specification/#query)
 specification: a `Query` is a set of items combined with OR; within a single item, event classes are combined with OR
-and identifiers/metadata are combined with AND.
+and tags/metadata are combined with AND.
 
 ```php
 use Backslash\EventStore\Query\EventClass;
-use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Tag;
 use Backslash\EventStore\Query\Query;
 
 // Simple query
 $query = new Query(EventClass::in(StudentRegistered::class));
 
-// Query with identifier
-$query = new Query(Identifier::is('studentId', $studentId));
+// Query with tag
+$query = new Query(Tag::is('studentId', $studentId));
 
 // Complex query (AND, within the same item)
 $query = new Query(
     EventClass::in(StudentRegistered::class, StudentUpdated::class),
-    Identifier::is('studentId', $studentId),
+    Tag::is('studentId', $studentId),
 );
 
 // Multi-entity boundary (OR, across items)
-$query = new Query(Identifier::is('courseId', $courseId))
-    ->or(Identifier::is('studentId', $studentId));
+$query = new Query(Tag::is('courseId', $courseId))
+    ->or(Tag::is('studentId', $studentId));
 
 // Every event, or none
 $eventStore->loadModel(AuditLog::class, new AllEvents());
@@ -267,7 +267,7 @@ $eventStore->fetch(new AllEvents());
 **Characteristics:**
 - Built with `new Query(...)` (constructor requires at least one filter, forming the first item) and `->or(...)` to add further items
 - Filter by event class: `EventClass::in()` (accepts one or more classes, combined with OR)
-- Filter by identifier: `Identifier::is('key', 'value')`
+- Filter by tag: `Tag::is('key', 'value')`
 - Filter by technical metadata: `Metadata::is('key', 'value')`
 - Filters passed to the same constructor/`->or(...)` call combine with AND; separate `->or(...)` calls combine with OR
 - A `Query` always has at least one item. A selection is `NoEvents|AllEvents|Query`: `NoEvents` reads nothing and
@@ -436,12 +436,12 @@ Queries define what constitutes a consistency boundary.
 
 ```php
 // To register a student, we only look at their own events
-$query = new Query(Identifier::is('studentId', $studentId));
+$query = new Query(Tag::is('studentId', $studentId));
 $student = $eventStore->loadModel(Student::class, $query);
 
 // To enroll in a course, we look at both course and student events
-$query = new Query(Identifier::is('courseId', $courseId))
-    ->or(Identifier::is('studentId', $studentId));
+$query = new Query(Tag::is('courseId', $courseId))
+    ->or(Tag::is('studentId', $studentId));
 $enrollment = $eventStore->loadModel(Enrollment::class, $query);
 ```
 
@@ -681,7 +681,7 @@ Ability to build multiple specialized read models from the same event stream.
 2. API creates RegisterStudentCommand
 3. CommandDispatcher.dispatch(command)
 4. Handler receives command
-5. Handler builds query: new Query(Identifier::is('studentId', $id))
+5. Handler builds query: new Query(Tag::is('studentId', $id))
 6. EventStore.loadModel(Student::class, query)
 7. Adapter.readForDecision(query) → existing events (or none) and the global head
 8. Student model created, metadata provider injected, events replayed
@@ -714,7 +714,7 @@ Ability to build multiple specialized read models from the same event stream.
 ### Event Design
 
 - Use `readonly` classes for immutability
-- Include all relevant identifiers in `getIdentifiers()`
+- Include all relevant tags in `getTags()`
 - Keep events small and focused (Single Responsibility)
 - Never modify a published event (create a new event instead)
 
@@ -761,7 +761,7 @@ Implement `EventInterface` in the domain, usually with `ToArrayTrait`
 Extend `AbstractModel` in the domain
 
 ### To create a query
-Use `new Query(...)` with `EventClass`, `Identifier`, and `Metadata` filters, chaining `->or(...)` for extra items, in the domain
+Use `new Query(...)` with `EventClass`, `Tag`, and `Metadata` filters, chaining `->or(...)` for extra items, in the domain
 
 ### To create a command handler
 Implement `CommandHandlerInterface` with `CommandHandlerTrait`

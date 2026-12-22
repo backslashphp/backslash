@@ -83,8 +83,8 @@ class VariadicEvent implements EventInterface
         $this->userIds = $userIds;
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers(['teamId' => $this->teamId]);
+        return new Tags(['teamId' => $this->teamId]);
     }
 }

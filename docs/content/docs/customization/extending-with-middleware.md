@@ -86,7 +86,7 @@ use Backslash\EventStore\InspectorInterface;
 use Backslash\EventStore\MiddlewareInterface;
 use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\Query\EventClass;
-use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Tag;
 use Backslash\EventStore\Query\Metadata;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -154,11 +154,11 @@ final class TenantScopingEventStoreMiddleware implements MiddlewareInterface
         return $scoped;
     }
 
-    /** @return list<EventClass|Identifier|Metadata> */
+    /** @return list<EventClass|Tag|Metadata> */
     private function filtersOf(QueryItem $item): array
     {
         $filters = $item->eventClasses === [] ? [] : [EventClass::in(...$item->eventClasses)];
-        return [...$filters, ...$item->identifiers, ...$item->metadata];
+        return [...$filters, ...$item->tags, ...$item->metadata];
     }
 }
 ```

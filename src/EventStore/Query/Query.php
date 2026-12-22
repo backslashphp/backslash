@@ -18,7 +18,7 @@ final readonly class Query
     /**
      * Creates a query with a first item, made of the given filters combined with AND.
      */
-    public function __construct(EventClass|Identifier|Metadata $filter, EventClass|Identifier|Metadata ...$filters)
+    public function __construct(EventClass|Tag|Metadata $filter, EventClass|Tag|Metadata ...$filters)
     {
         $this->items = [new QueryItem($filter, ...$filters)];
     }
@@ -27,7 +27,7 @@ final readonly class Query
      * Returns a copy with another item, made of the given filters combined with AND.
      */
     #[NoDiscard]
-    public function or(EventClass|Identifier|Metadata $filter, EventClass|Identifier|Metadata ...$filters): self
+    public function or(EventClass|Tag|Metadata $filter, EventClass|Tag|Metadata ...$filters): self
     {
         return clone($this, ['items' => [...$this->items, new QueryItem($filter, ...$filters)]]);
     }

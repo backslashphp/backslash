@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\Shared\Model;
 
 use Backslash\EventStore\Query\EventClass;
-use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Tag;
 use Backslash\EventStore\Query\Query;
 use Backslash\Model\AbstractModel;
 use Backslash\Shared\Event\StudentNameChangedEvent;
@@ -21,7 +21,7 @@ class StudentNameChangeModel extends AbstractModel
     {
         return new Query(
             EventClass::in(StudentRegisteredEvent::class, StudentNameChangedEvent::class),
-            Identifier::is('studentId', $studentId),
+            Tag::is('studentId', $studentId),
         );
     }
 

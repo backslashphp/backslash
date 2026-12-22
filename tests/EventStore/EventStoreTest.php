@@ -12,7 +12,7 @@ use Backslash\Event\PendingEvents;
 use Backslash\Event\SequencedEvent;
 use Backslash\Event\SequencedEvents;
 use Backslash\EventStore\Query\AllEvents;
-use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Tag;
 use Backslash\EventStore\Query\Metadata as MetadataFilter;
 use Backslash\EventStore\Query\NoEvents;
 use Backslash\EventStore\Query\Query;
@@ -47,7 +47,7 @@ class EventStoreTest extends TestCase
         $this->given(new CourseCreatedEvent('A', 'FR101', 'French 101'));
         $this->given(new StudentNameChangedEvent('1', 'John', 'James'));
 
-        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new Query(Identifier::is('studentId', '1')));
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new Query(Tag::is('studentId', '1')));
 
         $this->assertInstanceOf(ReplayRecordingModel::class, $model);
         $this->assertEquals(
@@ -94,7 +94,7 @@ class EventStoreTest extends TestCase
     #[Test]
     public function each_load_returns_a_new_instance(): void
     {
-        $selection = new Query(Identifier::is('studentId', '1'));
+        $selection = new Query(Tag::is('studentId', '1'));
 
         $this->assertNotSame(
             $this->eventStore->loadModel(ReplayRecordingModel::class, $selection),
@@ -124,7 +124,7 @@ class EventStoreTest extends TestCase
     {
         $time = new DateTimeImmutable('2026-01-02T03:04:05+00:00');
         $eventStore = new EventStore($this->adapter, $this->eventBus, new FixedClock($time));
-        $model = $eventStore->loadModel(ReplayRecordingModel::class, new Query(Identifier::is('studentId', '1')));
+        $model = $eventStore->loadModel(ReplayRecordingModel::class, new Query(Tag::is('studentId', '1')));
         $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
         $model->recordEvent(new StudentNameChangedEvent('1', 'John', 'James'));
 
@@ -173,7 +173,7 @@ class EventStoreTest extends TestCase
     #[Test]
     public function it_refuses_an_event_not_covered_by_the_selection_and_writes_nothing(): void
     {
-        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new Query(Identifier::is('studentId', '1')));
+        $model = $this->eventStore->loadModel(ReplayRecordingModel::class, new Query(Tag::is('studentId', '1')));
         $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
         $model->recordEvent(new CourseCreatedEvent('A', 'FR101', 'French 101'));
 
@@ -200,7 +200,7 @@ class EventStoreTest extends TestCase
         $eventStore = new EventStore($this->adapter, $this->eventBus, metadataProvider: $provider);
         $model = $eventStore->loadModel(
             ReplayRecordingModel::class,
-            new Query(Identifier::is('studentId', '1'), MetadataFilter::is('tenantId', 'acme')),
+            new Query(Tag::is('studentId', '1'), MetadataFilter::is('tenantId', 'acme')),
         );
         $model->recordEvent(new StudentRegisteredEvent('1', 'John'));
 
@@ -222,7 +222,7 @@ class EventStoreTest extends TestCase
     #[Test]
     public function it_detects_a_concurrent_decision(): void
     {
-        $selection = new Query(Identifier::is('studentId', '1'));
+        $selection = new Query(Tag::is('studentId', '1'));
         $first = $this->eventStore->loadModel(ReplayRecordingModel::class, $selection);
         $second = $this->eventStore->loadModel(ReplayRecordingModel::class, $selection);
         $first->recordEvent(new StudentRegisteredEvent('1', 'John'));
@@ -238,7 +238,7 @@ class EventStoreTest extends TestCase
     {
         $this->given(new StudentRegisteredEvent('1', 'John'));
         $this->given(new StudentNameChangedEvent('1', 'John', 'James'));
-        $selection = new Query(Identifier::is('studentId', '1'));
+        $selection = new Query(Tag::is('studentId', '1'));
         $model = $this->eventStore->loadModel(ReplayRecordingModel::class, $selection, onlyLatest: 1);
         $model->recordEvent(new StudentNameChangedEvent('1', 'James', 'Jim'));
         $this->given(new StudentNameChangedEvent('1', 'James', 'Joe'));
@@ -304,7 +304,7 @@ class EventStoreTest extends TestCase
         $this->given(new StudentNameChangedEvent('1', 'John', 'James'));
         $this->given(new CourseCreatedEvent('A', 'FR101', 'French 101'));
 
-        $events = $this->eventStore->fetch(new Query(Identifier::is('studentId', '1')), ReadOptions::backwards(limit: 1));
+        $events = $this->eventStore->fetch(new Query(Tag::is('studentId', '1')), ReadOptions::backwards(limit: 1));
 
         $this->assertEquals(new StudentNameChangedEvent('1', 'John', 'James'), $events->first()->event);
         $this->assertCount(1, $events);
@@ -347,7 +347,7 @@ class EventStoreTest extends TestCase
             function (SequencedEvent $event) use (&$inspected): void {
                 $inspected[] = $event->event;
             },
-            new Query(Identifier::is('studentId', '1')),
+            new Query(Tag::is('studentId', '1')),
         );
 
         $this->eventStore->inspect($inspector);

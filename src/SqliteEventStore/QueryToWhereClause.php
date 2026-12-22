@@ -81,9 +81,9 @@ final class QueryToWhereClause
                 $this->values = array_merge($this->values, $eventNames);
             }
 
-            foreach ($item->identifiers as $identifier) {
-                $conditions[] = $this->buildChildTableSubquery('event_store_identifiers');
-                $this->values = array_merge($this->values, [$identifier->name, $identifier->value]);
+            foreach ($item->tags as $tag) {
+                $conditions[] = $this->buildChildTableSubquery('event_store_tags');
+                $this->values = array_merge($this->values, [$tag->name, $tag->value]);
             }
 
             foreach ($item->metadata as $metadata) {

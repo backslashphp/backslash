@@ -12,10 +12,10 @@ if an event matching the query was stored after the model was loaded.
 
 ## Understanding queries
 
-Queries are built with the `Query` class and describe which events to fetch based on event class, identifiers and
-metadata. This follows the [Dynamic Consistency Boundary](https://dcb.events/specification/#query) specification: a
-`Query` is a set of items combined with **OR**, and within a single item, event classes are combined with **OR** while
-identifiers and metadata are combined with **AND**.
+Queries are built with the `Query` class and describe which events to fetch based on event class, tags and metadata.
+This follows the [Dynamic Consistency Boundary](https://dcb.events/specification/#query) specification: a `Query` is a
+set of items combined with **OR**, and within a single item, event classes are combined with **OR** while tags and
+metadata are combined with **AND**.
 
 Here are some basic query examples:
 
@@ -24,12 +24,12 @@ Here are some basic query examples:
 new Query(EventClass::in(StudentRegisteredEvent::class))
 
 // Load events for a specific entity
-new Query(Identifier::is('studentId', 'student-123'))
+new Query(Tag::is('studentId', 'student-123'))
 
 // Combine filters (AND, within the same item)
 new Query(
     EventClass::in(StudentRegisteredEvent::class),
-    Identifier::is('studentId', 'student-123'),
+    Tag::is('studentId', 'student-123'),
 )
 
 // Load events carrying a specific metadata value
@@ -49,14 +49,14 @@ public static function buildQuery(string $courseId): Query
             CourseCapacityChangedEvent::class,
             CourseDefinedEvent::class,
         ),
-        Identifier::is('courseId', $courseId),
+        Tag::is('courseId', $courseId),
     );
 }
 ```
 
 This query loads events related to a single course's capacity.
 
-## Building queries with EventClass, Identifier and Metadata
+## Building queries with EventClass, Tag and Metadata
 
 The `Query` constructor builds the first item; every filter passed to it applies to that same item. A `Query` always
 has at least one item.
@@ -65,10 +65,10 @@ has at least one item.
 
 - `EventClass::in(Event1::class, Event2::class)` - One or more event types, combined with OR
 
-**Identifier filters:**
+**Tag filters:**
 
-- `Identifier::is('key', 'value')` - Exact identifier match
-- Multiple identifiers passed to the same constructor/`->or(...)` call are combined with AND
+- `Tag::is('key', 'value')` - Exact tag match
+- Multiple tags passed to the same constructor/`->or(...)` call are combined with AND
 
 **Metadata filters:**
 
@@ -102,25 +102,25 @@ public static function buildQuery(string $studentId, string $courseId): Query
             CourseCapacityChangedEvent::class,
             CourseDefinedEvent::class,
         ),
-        Identifier::is('courseId', $courseId),
+        Tag::is('courseId', $courseId),
     )
         ->or(
             EventClass::in(StudentRegisteredEvent::class),
-            Identifier::is('studentId', $studentId),
+            Tag::is('studentId', $studentId),
         )
         ->or(
             EventClass::in(
                 StudentUnsubscribedFromCourseEvent::class,
                 StudentSubscribedToCourseEvent::class,
             ),
-            Identifier::is('studentId', $studentId),
+            Tag::is('studentId', $studentId),
         )
         ->or(
             EventClass::in(
                 StudentSubscribedToCourseEvent::class,
                 StudentUnsubscribedFromCourseEvent::class,
             ),
-            Identifier::is('courseId', $courseId),
+            Tag::is('courseId', $courseId),
         );
 }
 ```

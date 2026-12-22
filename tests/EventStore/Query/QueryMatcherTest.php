@@ -74,26 +74,26 @@ class QueryMatcherTest extends TestCase
     {
         yield 'one class' => [new Query(EventClass::in(StudentRegisteredEvent::class))];
         yield 'several classes' => [new Query(EventClass::in(StudentRegisteredEvent::class, CourseCreatedEvent::class))];
-        yield 'one identifier' => [new Query(Identifier::is('studentId', '1'))];
-        yield 'unknown identifier value' => [new Query(Identifier::is('studentId', '99'))];
-        yield 'multi-valued identifier' => [new Query(Identifier::is('colors', 'green'))];
-        yield 'identifiers combined with AND' => [
-            new Query(Identifier::is('studentId', '1'), Identifier::is('courseId', 'MATH101')),
+        yield 'one tag' => [new Query(Tag::is('studentId', '1'))];
+        yield 'unknown tag value' => [new Query(Tag::is('studentId', '99'))];
+        yield 'multi-valued tag' => [new Query(Tag::is('colors', 'green'))];
+        yield 'tags combined with AND' => [
+            new Query(Tag::is('studentId', '1'), Tag::is('courseId', 'MATH101')),
         ];
-        yield 'class and identifier combined with AND' => [
-            new Query(EventClass::in(StudentNameChangedEvent::class), Identifier::is('studentId', '2')),
+        yield 'class and tag combined with AND' => [
+            new Query(EventClass::in(StudentNameChangedEvent::class), Tag::is('studentId', '2')),
         ];
         yield 'metadata' => [new Query(Metadata::is('tenantId', 'A'))];
-        yield 'metadata and identifier combined with AND' => [
-            new Query(Metadata::is('tenantId', 'B'), Identifier::is('studentId', '2')),
+        yield 'metadata and tag combined with AND' => [
+            new Query(Metadata::is('tenantId', 'B'), Tag::is('studentId', '2')),
         ];
         yield 'items combined with OR' => [
-            new Query(Identifier::is('courseId', 'MATH101'))->or(Identifier::is('studentId', '2')),
+            new Query(Tag::is('courseId', 'MATH101'))->or(Tag::is('studentId', '2')),
         ];
         yield 'filter added to an item' => [
             new Query(EventClass::in(StudentRegisteredEvent::class))->or(Metadata::is('tenantId', 'A')),
         ];
-        yield 'case-sensitive values' => [new Query(Identifier::is('courseId', 'math101'))];
+        yield 'case-sensitive values' => [new Query(Tag::is('courseId', 'math101'))];
     }
 
     /** @return list<array{0: EventInterface, 1: EventMetadata}> */

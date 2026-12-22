@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\Shared\Event;
 
 use Backslash\Event\EventInterface;
-use Backslash\Event\Identifiers;
+use Backslash\Event\Tags;
 use Backslash\Event\ToArrayTrait;
 
 class StudentPreferredColorChangedEvent implements EventInterface
@@ -22,9 +22,9 @@ class StudentPreferredColorChangedEvent implements EventInterface
         $this->colors = $colors;
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers([
+        return new Tags([
             'studentId' => $this->studentId,
             'colors' => $this->colors,
         ]);

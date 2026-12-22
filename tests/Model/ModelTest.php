@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\Model;
 
 use Backslash\Event\EventInterface;
-use Backslash\Event\Identifiers;
+use Backslash\Event\Tags;
 use Backslash\Event\Metadata;
 use Backslash\Event\NewEvent;
 use Backslash\Event\NewEvents;
@@ -171,9 +171,9 @@ final class FixedMetadataProvider implements MetadataProviderInterface
 
 final class UnhandledEvent implements EventInterface
 {
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers();
+        return new Tags();
     }
 
     public function toArray(): array

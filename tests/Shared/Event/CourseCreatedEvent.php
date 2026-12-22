@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\Shared\Event;
 
 use Backslash\Event\EventInterface;
-use Backslash\Event\Identifiers;
+use Backslash\Event\Tags;
 use Backslash\Event\ToArrayTrait;
 
 class CourseCreatedEvent implements EventInterface
@@ -25,9 +25,9 @@ class CourseCreatedEvent implements EventInterface
         $this->name = $name;
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers([
+        return new Tags([
             'courseId' => $this->courseId,
         ]);
     }

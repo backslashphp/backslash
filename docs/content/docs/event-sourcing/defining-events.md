@@ -21,9 +21,9 @@ readonly class StudentRegisteredEvent implements EventInterface
     ) {
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers([
+        return new Tags([
             'studentId' => $this->studentId,
         ]);
     }
@@ -43,27 +43,28 @@ All events must implement `Backslash\Event\EventInterface`:
 ```php
 interface EventInterface
 {
-    public function getIdentifiers(): Identifiers;
+    public function getTags(): Tags;
     public function toArray(): array;
     public static function fromArray(array $data): self;
 }
 ```
 
-The `getIdentifiers()` method returns identifiers used to scope the event. The `toArray()` and `fromArray()` methods
-handle serialization for storage and retrieval.
+The `getTags()` method returns the tags used to scope the event. The `toArray()` and `fromArray()` methods handle
+serialization for storage and retrieval.
 
-## Working with identifiers
+## Working with tags
 
-Backslash events can include identifiers for multiple entities, following the Dynamic Consistency Boundary
-specification. Identifiers determine which events belong together when enforcing business rules.
+Tags come from the Dynamic Consistency Boundary specification, which leaves their representation open. In Backslash,
+a tag is a value under a name, usually the identifier of an entity the event concerns, and an event can have tags for
+several entities. Tags determine which events belong together when enforcing business rules.
 
-The `StudentSubscribedToCourseEvent` includes identifiers for both student and course because the subscription action
-involves both entities:
+The `StudentSubscribedToCourseEvent` has tags for both the student and the course because the subscription involves
+both entities:
 
 ```php
-public function getIdentifiers(): Identifiers
+public function getTags(): Tags
 {
-    return new Identifiers([
+    return new Tags([
         'studentId' => $this->studentId,
         'courseId' => $this->courseId,
     ]);
@@ -74,7 +75,7 @@ This multi-entity identification enables dynamic consistency boundaries. When en
 subscribe if the course isn't full", you need events from both the student and the course within the same consistency
 boundary.
 
-Compare this with `CourseDefinedEvent`, which only identifies the course:
+Compare this with `CourseDefinedEvent`, which only has a tag for the course:
 
 ```php
 readonly class CourseDefinedEvent implements EventInterface
@@ -88,19 +89,19 @@ readonly class CourseDefinedEvent implements EventInterface
     ) {
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers([
+        return new Tags([
             'courseId' => $this->courseId,
         ]);
     }
 }
 ```
 
-Different events need different identifiers depending on which entities participated in the action and which consistency
+Different events need different tags depending on which entities participated in the action and which consistency
 boundaries they support.
 
-Identifier values are strings, or lists of strings when an event concerns several entities of the same kind. Queries
+Tag values are strings, or lists of strings when an event concerns several entities of the same kind. Queries
 compare them exactly.
 
 ## Serializing events
@@ -132,9 +133,9 @@ readonly class CourseScheduleChangedEvent implements EventInterface
     ) {
     }
 
-    public function getIdentifiers(): Identifiers
+    public function getTags(): Tags
     {
-        return new Identifiers([
+        return new Tags([
             'courseId' => $this->courseId,
         ]);
     }
@@ -167,8 +168,8 @@ readonly class CourseScheduleChangedEvent implements EventInterface
 **Keep events immutable.** Mark classes as `readonly` and use public readonly properties, or use private properties with
 public getters. Never modify an event after creation.
 
-**Include all relevant identifiers.** Add identifiers for every entity that participated in the event, not just a single
-aggregate root.
+**Include all relevant tags.** Add tags for every entity that participated in the event, not just a single aggregate
+root.
 
 **Store facts, not derived data.** Events should contain essential information about what happened, not calculations or
 data derivable from other events.

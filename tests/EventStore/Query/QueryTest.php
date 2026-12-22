@@ -19,15 +19,15 @@ class QueryTest extends TestCase
         $query = new Query(
             EventClass::in(StudentRegisteredEvent::class),
             EventClass::in(CourseCreatedEvent::class),
-            Identifier::is('studentId', '1'),
+            Tag::is('studentId', '1'),
             Metadata::is('tenantId', 'A'),
         );
 
         $this->assertCount(1, $query->items);
         $item = $query->items[0];
         $this->assertSame([StudentRegisteredEvent::class, CourseCreatedEvent::class], $item->eventClasses);
-        $this->assertSame('studentId', $item->identifiers[0]->name);
-        $this->assertSame('1', $item->identifiers[0]->value);
+        $this->assertSame('studentId', $item->tags[0]->name);
+        $this->assertSame('1', $item->tags[0]->value);
         $this->assertSame('tenantId', $item->metadata[0]->name);
         $this->assertSame('A', $item->metadata[0]->value);
     }
@@ -35,9 +35,9 @@ class QueryTest extends TestCase
     #[Test]
     public function it_adds_items_without_changing_the_original_query(): void
     {
-        $query = new Query(Identifier::is('studentId', '1'));
+        $query = new Query(Tag::is('studentId', '1'));
 
-        $extended = $query->or(Identifier::is('courseId', 'MATH101'));
+        $extended = $query->or(Tag::is('courseId', 'MATH101'));
 
         $this->assertCount(1, $query->items);
         $this->assertCount(2, $extended->items);
@@ -46,13 +46,13 @@ class QueryTest extends TestCase
     #[Test]
     public function it_adds_filters_to_an_item_without_changing_the_original_item(): void
     {
-        $item = new QueryItem(Identifier::is('studentId', '1'));
+        $item = new QueryItem(Tag::is('studentId', '1'));
 
         $extended = $item->with(EventClass::in(StudentRegisteredEvent::class));
 
         $this->assertSame([], $item->eventClasses);
         $this->assertSame([StudentRegisteredEvent::class], $extended->eventClasses);
-        $this->assertCount(1, $extended->identifiers);
+        $this->assertCount(1, $extended->tags);
     }
 
     #[Test]
@@ -65,7 +65,7 @@ class QueryTest extends TestCase
     #[Test]
     public function it_cannot_be_modified(): void
     {
-        $query = new Query(Identifier::is('studentId', '1'));
+        $query = new Query(Tag::is('studentId', '1'));
 
         $this->expectException(Error::class);
         $query->items = [];

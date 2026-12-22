@@ -8,30 +8,30 @@ use InvalidArgumentException;
 use NoDiscard;
 
 /**
- * The identifiers of the entities an event concerns, by name. A value is a string, or a list of strings when the event
- * concerns several entities of the same kind.
+ * The tags of an event, as in the DCB specification: values by name, usually the identifiers of the entities the event
+ * concerns. A value is a string, or a list of strings when the event concerns several entities of the same kind.
  */
-final readonly class Identifiers
+final readonly class Tags
 {
     /** @var array<string, string|list<string>> */
-    private array $identifiers;
+    private array $tags;
 
     /**
-     * @param  array<string, string|list<string>> $identifiers
+     * @param  array<string, string|list<string>> $tags
      * @throws InvalidArgumentException           If a name is not a string, or a value is not a string or a list of
      *                                            strings.
      */
-    public function __construct(array $identifiers)
+    public function __construct(array $tags)
     {
-        foreach ($identifiers as $key => $value) {
+        foreach ($tags as $key => $value) {
             $this->assertKeyIsString($key);
             $this->assertValueIsStringOrArrayOfStrings($value);
         }
-        $this->identifiers = $identifiers;
+        $this->tags = $tags;
     }
 
     /**
-     * Returns a copy with the identifier added, or replaced if the name is already present.
+     * Returns a copy with the tag added, or replaced if the name is already present.
      *
      * @param  string|list<string>      $value
      * @throws InvalidArgumentException If the value is not a string or a list of strings.
@@ -40,13 +40,13 @@ final readonly class Identifiers
     public function with(string $name, string|array $value): self
     {
         $this->assertValueIsStringOrArrayOfStrings($value);
-        return clone($this, ['identifiers' => array_replace($this->identifiers, [$name => $value])]);
+        return clone($this, ['tags' => array_replace($this->tags, [$name => $value])]);
     }
 
     /** @return array<string, string|list<string>> */
     public function toArray(): array
     {
-        return $this->identifiers;
+        return $this->tags;
     }
 
     private function assertKeyIsString(mixed $key): void

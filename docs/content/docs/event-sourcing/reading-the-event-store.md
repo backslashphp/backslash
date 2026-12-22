@@ -42,7 +42,7 @@ use Backslash\EventStore\Query\AllEvents;
 use Backslash\EventStore\ReadOptions;
 
 // Every event of a course, in order
-$events = $eventStore->fetch(new Query(Identifier::is('courseId', $courseId)));
+$events = $eventStore->fetch(new Query(Tag::is('courseId', $courseId)));
 
 foreach ($events as $event) {
     echo $event->position->value . ': ' . $event->event::class . PHP_EOL;

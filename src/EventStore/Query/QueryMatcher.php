@@ -11,7 +11,7 @@ use Backslash\Event\Metadata as EventMetadata;
  * Tells whether an event matches a selection, in memory, with the same semantics as the SQL of the event store:
  * items combine with OR, filters of an item combine with AND.
  *
- * Classes are compared by their fully qualified name, without an event name mapper. Identifiers and metadata are
+ * Classes are compared by their fully qualified name, without an event name mapper. Tags and metadata are
  * compared byte for byte, like "=" on a TEXT column in SQLite.
  */
 final class QueryMatcher
@@ -27,23 +27,23 @@ final class QueryMatcher
 
     private function matchesQuery(Query $query, EventInterface $event, EventMetadata $metadata): bool
     {
-        $identifiers = $event->getIdentifiers()->toArray();
+        $tags = $event->getTags()->toArray();
         foreach ($query->items as $item) {
-            if ($this->matchesItem($item, $event::class, $identifiers, $metadata)) {
+            if ($this->matchesItem($item, $event::class, $tags, $metadata)) {
                 return true;
             }
         }
         return false;
     }
 
-    /** @param array<string, string|list<string>> $identifiers */
-    private function matchesItem(QueryItem $item, string $eventClass, array $identifiers, EventMetadata $metadata): bool
+    /** @param array<string, string|list<string>> $tags */
+    private function matchesItem(QueryItem $item, string $eventClass, array $tags, EventMetadata $metadata): bool
     {
         if ($item->eventClasses !== [] && !in_array($eventClass, $item->eventClasses, true)) {
             return false;
         }
-        foreach ($item->identifiers as $identifier) {
-            if (!in_array($identifier->value, (array) ($identifiers[$identifier->name] ?? []), true)) {
+        foreach ($item->tags as $tag) {
+            if (!in_array($tag->value, (array) ($tags[$tag->name] ?? []), true)) {
                 return false;
             }
         }

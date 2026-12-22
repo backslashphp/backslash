@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class IdentifiersTest extends TestCase
+class TagsTest extends TestCase
 {
     #[Test]
     public function key_and_value_must_have_valid_type(): void
@@ -26,7 +26,7 @@ class IdentifiersTest extends TestCase
 
         foreach ($fixtures as $fixture) {
             try {
-                new Identifiers($fixture[0]);
+                new Tags($fixture[0]);
                 if ($fixture[1]) {
                     $this->fail('Exception was not thrown.');
                 }

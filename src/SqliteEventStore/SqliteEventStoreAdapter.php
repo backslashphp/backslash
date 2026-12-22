@@ -24,9 +24,9 @@ use DateTimeImmutable;
 use Pdo\Sqlite;
 
 /**
- * Stores events in SQLite: one row per event in `event_store`, whose sequence is the event's position, and the
- * identifiers and metadata in two indexed tables that queries filter on. The append condition is checked in the
- * insert statement itself.
+ * Stores events in SQLite: one row per event in `event_store`, whose sequence is the event's position, and the tags
+ * and metadata in two indexed tables that queries filter on. The append condition is checked in the insert statement
+ * itself.
  *
  * Wrap storeChanges() in SqliteTransactionEventStoreMiddleware, so that the events, their projections and nested
  * decisions are written in one transaction.
@@ -42,8 +42,8 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         'CREATE TABLE IF NOT EXISTS `event_store` (`sequence` INTEGER PRIMARY KEY AUTOINCREMENT, `event_name` TEXT NOT NULL, `event_payload` TEXT NOT NULL, `event_metadata` TEXT NOT NULL, `event_time` TEXT NOT NULL)',
         'CREATE INDEX IF NOT EXISTS `event_store_event_name_idx` ON `event_store` (`event_name`)',
         'CREATE INDEX IF NOT EXISTS `event_store_event_time_idx` ON `event_store` (`event_time`)',
-        'CREATE TABLE IF NOT EXISTS `event_store_identifiers` (`sequence` INTEGER NOT NULL REFERENCES `event_store`(`sequence`), `name` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY (`sequence`, `name`, `value`)) WITHOUT ROWID',
-        'CREATE INDEX IF NOT EXISTS `event_store_identifiers_name_value_idx` ON `event_store_identifiers` (`name`, `value`, `sequence`)',
+        'CREATE TABLE IF NOT EXISTS `event_store_tags` (`sequence` INTEGER NOT NULL REFERENCES `event_store`(`sequence`), `name` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY (`sequence`, `name`, `value`)) WITHOUT ROWID',
+        'CREATE INDEX IF NOT EXISTS `event_store_tags_name_value_idx` ON `event_store_tags` (`name`, `value`, `sequence`)',
         'CREATE TABLE IF NOT EXISTS `event_store_metadata` (`sequence` INTEGER NOT NULL REFERENCES `event_store`(`sequence`), `name` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY (`sequence`, `name`, `value`)) WITHOUT ROWID',
         'CREATE INDEX IF NOT EXISTS `event_store_metadata_name_value_idx` ON `event_store_metadata` (`name`, `value`, `sequence`)',
     ];
@@ -151,7 +151,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
             return new PendingEvents();
         }
 
-        [$eventStatement, $identifierRows, $metadataRows] = $this->buildEventInsert($events, $time, $condition);
+        [$eventStatement, $tagRows, $metadataRows] = $this->buildEventInsert($events, $time, $condition);
 
         if ($this->execute($eventStatement) === 0) {
             throw ConcurrencyException::forCondition($condition);
@@ -162,7 +162,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
         $lastInsertId = (int) $this->pdo->lastInsertId();
         $sequences = range($lastInsertId - count($events) + 1, $lastInsertId);
 
-        foreach (['event_store_identifiers' => $identifierRows, 'event_store_metadata' => $metadataRows] as $tableName => $rows) {
+        foreach (['event_store_tags' => $tagRows, 'event_store_metadata' => $metadataRows] as $tableName => $rows) {
             foreach ($this->buildChildInserts($tableName, $rows, $sequences) as $statement) {
                 $this->execute($statement);
             }
@@ -177,13 +177,13 @@ final class SqliteEventStoreAdapter implements AdapterInterface
 
     public function purge(): void
     {
-        $this->pdo->exec('DELETE FROM `event_store_identifiers`');
+        $this->pdo->exec('DELETE FROM `event_store_tags`');
         $this->pdo->exec('DELETE FROM `event_store_metadata`');
         $this->pdo->exec('DELETE FROM `event_store`');
     }
 
     /**
-     * Builds the conditional insert of the events with its values, then the identifier rows and the metadata rows,
+     * Builds the conditional insert of the events with its values, then the tag rows and the metadata rows,
      * each as [event index, name, value].
      *
      * @return array{0: array{0: string, 1: array}, 1: array, 2: array}
@@ -192,7 +192,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
     {
         $values = [];
         $rows = [];
-        $identifierRows = [];
+        $tagRows = [];
         $metadataRows = [];
 
         foreach ($events as $index => $newEvent) {
@@ -206,9 +206,9 @@ final class SqliteEventStoreAdapter implements AdapterInterface
                 $time->format(self::TIME_FORMAT),
             );
 
-            foreach ($newEvent->event->getIdentifiers()->toArray() as $name => $value) {
+            foreach ($newEvent->event->getTags()->toArray() as $name => $value) {
                 foreach ((array) $value as $singleValue) {
-                    $identifierRows[] = [$index, $name, $singleValue];
+                    $tagRows[] = [$index, $name, $singleValue];
                 }
             }
 
@@ -234,7 +234,7 @@ final class SqliteEventStoreAdapter implements AdapterInterface
             $conditionStatement,
         );
 
-        return [[$eventStatement, $values], $identifierRows, $metadataRows];
+        return [[$eventStatement, $values], $tagRows, $metadataRows];
     }
 
     /**

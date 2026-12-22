@@ -224,7 +224,7 @@ $this->runUseCases(
     new UseCase()
         ->when(new RegisterStudentCommand('1', 'John'))
         ->then(function (EventStoreInterface $eventStore): void {
-            $events = $eventStore->fetch(new Query(Identifier::is('studentId', '1')));
+            $events = $eventStore->fetch(new Query(Tag::is('studentId', '1')));
             $this->assertSame('tenant-A', $events->first()->metadata->get('tenant_id'));
         })
 );

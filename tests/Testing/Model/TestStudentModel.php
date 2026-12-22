@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Backslash\Testing\Model;
 
 use Backslash\Event\Metadata;
-use Backslash\EventStore\Query\Identifier;
+use Backslash\EventStore\Query\Tag;
 use Backslash\EventStore\Query\Query;
 use Backslash\Model\AbstractModel;
 use Backslash\Shared\Event\CourseCreatedEvent;
@@ -22,7 +22,7 @@ class TestStudentModel extends AbstractModel
 
     public static function getQuery(string $studentId): Query
     {
-        return new Query(Identifier::is('studentId', $studentId));
+        return new Query(Tag::is('studentId', $studentId));
     }
 
     public function changeName(string $studentId, string $name): void
