@@ -11,10 +11,10 @@ final class Serializer implements SerializerInterface
 {
     private AdapterInterface $adapter;
 
-    /** @var MiddlewareInterface[] */
-    private array $middlewares = [];
+    /** @var list<MiddlewareInterface> */
+    private array $middlewares;
 
-    private ?SerializerInterface $chain = null;
+    private SerializerInterface $chain;
 
     public function __construct(AdapterInterface $adapter)
     {
@@ -49,7 +49,7 @@ final class Serializer implements SerializerInterface
     /**
      * Returns the middlewares, from the innermost to the outermost.
      *
-     * @return MiddlewareInterface[]
+     * @return list<MiddlewareInterface>
      */
     public function getMiddlewares(): array
     {
@@ -70,10 +70,10 @@ final class Serializer implements SerializerInterface
     {
         $this->chain = array_reduce(
             $this->middlewares,
-            fn (SerializerInterface $carry, MiddlewareInterface $item): SerializerInterface => new MiddlewareDelegator(
-                $item,
-                $carry,
-            ),
+            fn (
+                SerializerInterface $carry,
+                MiddlewareInterface $item,
+            ): SerializerInterface => new MiddlewareDelegator($item, $carry),
             $this->adapter,
         );
     }

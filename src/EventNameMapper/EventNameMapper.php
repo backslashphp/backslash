@@ -12,10 +12,10 @@ final class EventNameMapper implements EventNameMapperInterface
 {
     private AdapterInterface $adapter;
 
-    /** @var MiddlewareInterface[] */
-    private array $middlewares = [];
+    /** @var list<MiddlewareInterface> */
+    private array $middlewares;
 
-    private ?EventNameMapperInterface $chain = null;
+    private EventNameMapperInterface $chain;
 
     public function __construct(AdapterInterface $adapter)
     {
@@ -50,7 +50,7 @@ final class EventNameMapper implements EventNameMapperInterface
     /**
      * Returns the middlewares, from the innermost to the outermost.
      *
-     * @return MiddlewareInterface[]
+     * @return list<MiddlewareInterface>
      */
     public function getMiddlewares(): array
     {
@@ -71,10 +71,10 @@ final class EventNameMapper implements EventNameMapperInterface
     {
         $this->chain = array_reduce(
             $this->middlewares,
-            fn (EventNameMapperInterface $carry, MiddlewareInterface $item): EventNameMapperInterface => new MiddlewareDelegator(
-                $item,
-                $carry,
-            ),
+            fn (
+                EventNameMapperInterface $carry,
+                MiddlewareInterface $item,
+            ): EventNameMapperInterface => new MiddlewareDelegator($item, $carry),
             $this->adapter,
         );
     }

@@ -25,7 +25,7 @@ final class EventStore implements EventStoreInterface
 
     private EventStoreCore $core;
 
-    /** @var MiddlewareInterface[] */
+    /** @var list<MiddlewareInterface> */
     private array $middlewares;
 
     private EventStoreInterface $chain;
@@ -71,7 +71,7 @@ final class EventStore implements EventStoreInterface
     /**
      * Returns the middlewares, from the innermost to the outermost.
      *
-     * @return MiddlewareInterface[]
+     * @return list<MiddlewareInterface>
      */
     public function getMiddlewares(): array
     {
@@ -108,10 +108,10 @@ final class EventStore implements EventStoreInterface
     {
         $this->chain = array_reduce(
             $this->middlewares,
-            fn (EventStoreInterface $carry, MiddlewareInterface $item): EventStoreInterface => new MiddlewareDelegator(
-                $item,
-                $carry,
-            ),
+            fn (
+                EventStoreInterface $carry,
+                MiddlewareInterface $item,
+            ): EventStoreInterface => new MiddlewareDelegator($item, $carry),
             $this->core,
         );
     }

@@ -14,14 +14,15 @@ final class ProjectionStore implements ProjectionStoreInterface
 {
     private TransactionalStore $store;
 
-    /** @var MiddlewareInterface[] */
-    private array $middlewares = [];
+    /** @var list<MiddlewareInterface> */
+    private array $middlewares;
 
-    private ?ProjectionStoreInterface $chain = null;
+    private ProjectionStoreInterface $chain;
 
     public function __construct(AdapterInterface $adapter)
     {
         $this->store = new TransactionalStore($adapter);
+        $this->middlewares = [];
         $this->chainMiddlewares();
     }
 
@@ -54,7 +55,7 @@ final class ProjectionStore implements ProjectionStoreInterface
     /**
      * Returns the middlewares, from the innermost to the outermost.
      *
-     * @return MiddlewareInterface[]
+     * @return list<MiddlewareInterface>
      */
     public function getMiddlewares(): array
     {

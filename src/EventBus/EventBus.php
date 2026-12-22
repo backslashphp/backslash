@@ -14,7 +14,7 @@ final class EventBus implements EventBusInterface
 {
     private Publisher $publisher;
 
-    /** @var MiddlewareInterface[] */
+    /** @var list<MiddlewareInterface> */
     private array $middlewares;
 
     private EventPublisherInterface $chain;
@@ -47,7 +47,7 @@ final class EventBus implements EventBusInterface
     /**
      * Returns the middlewares, from the innermost to the outermost.
      *
-     * @return MiddlewareInterface[]
+     * @return list<MiddlewareInterface>
      */
     public function getMiddlewares(): array
     {

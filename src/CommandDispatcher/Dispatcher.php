@@ -11,23 +11,20 @@ final class Dispatcher implements DispatcherInterface
 {
     private Router $router;
 
-    /** @var MiddlewareInterface[] */
+    /** @var list<MiddlewareInterface> */
     private array $middlewares;
 
-    private ?DispatcherInterface $chain = null;
+    private DispatcherInterface $chain;
 
     public function __construct()
     {
         $this->router = new Router();
         $this->middlewares = [];
-        $this->chain = null;
+        $this->chainMiddlewares();
     }
 
     public function dispatch(object $command): void
     {
-        if (!$this->chain) {
-            $this->chainMiddlewares();
-        }
         $this->chain->dispatch($command);
     }
 
@@ -37,7 +34,7 @@ final class Dispatcher implements DispatcherInterface
     public function addMiddleware(MiddlewareInterface $middleware): void
     {
         $this->middlewares[] = $middleware;
-        $this->chain = null;
+        $this->chainMiddlewares();
     }
 
     /**
@@ -46,13 +43,13 @@ final class Dispatcher implements DispatcherInterface
     public function addInnerMiddleware(MiddlewareInterface $middleware): void
     {
         array_unshift($this->middlewares, $middleware);
-        $this->chain = null;
+        $this->chainMiddlewares();
     }
 
     /**
      * Returns the middlewares, from the innermost to the outermost.
      *
-     * @return MiddlewareInterface[]
+     * @return list<MiddlewareInterface>
      */
     public function getMiddlewares(): array
     {
@@ -73,10 +70,10 @@ final class Dispatcher implements DispatcherInterface
     {
         $this->chain = array_reduce(
             $this->middlewares,
-            fn (DispatcherInterface $carry, MiddlewareInterface $item): DispatcherInterface => new DispatcherDelegator(
-                $item,
-                $carry,
-            ),
+            fn (
+                DispatcherInterface $carry,
+                MiddlewareInterface $item,
+            ): DispatcherInterface => new DispatcherDelegator($item, $carry),
             $this->router,
         );
     }
