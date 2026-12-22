@@ -23,7 +23,7 @@ Outer Layer → Middle Layer → Inner Layer → [Core] → Inner Layer → Midd
 
 Multiple Backslash core components support middleware extension:
 
-- **Dispatcher**
+- **CommandDispatcher**
 - **EventBus**
 - **EventNameMapper**
 - **EventStore**
@@ -32,10 +32,10 @@ Multiple Backslash core components support middleware extension:
 
 ## CommandDispatcher middleware
 
-Dispatcher middleware wraps command dispatch. Common use cases include logging commands or handling errors:
+CommandDispatcher middleware wraps command dispatch. Common use cases include logging commands or handling errors:
 
 ```php
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 use Backslash\CommandDispatcher\MiddlewareInterface;
 
 class LoggingCommandDispatcherMiddleware implements MiddlewareInterface
@@ -45,7 +45,7 @@ class LoggingCommandDispatcherMiddleware implements MiddlewareInterface
     ) {
     }
 
-    public function dispatch(object $command, DispatcherInterface $next): void
+    public function dispatch(object $command, CommandDispatcherInterface $next): void
     {
         $this->logger->info('Dispatching command', [
             'command' => $command::class,

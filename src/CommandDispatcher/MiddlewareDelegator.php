@@ -9,13 +9,13 @@ namespace Backslash\CommandDispatcher;
  *
  * @internal
  */
-final class DispatcherDelegator implements DispatcherInterface
+final class MiddlewareDelegator implements CommandDispatcherInterface
 {
     private MiddlewareInterface $middleware;
 
-    private ?DispatcherInterface $next;
+    private ?CommandDispatcherInterface $next;
 
-    public function __construct(MiddlewareInterface $middleware, ?DispatcherInterface $next = null)
+    public function __construct(MiddlewareInterface $middleware, ?CommandDispatcherInterface $next = null)
     {
         $this->middleware = $middleware;
         $this->next = $next;

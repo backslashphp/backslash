@@ -135,7 +135,7 @@ foreach ($commandHandlerClasses as $handlerClass) {
     $commands = $handlerClass::getHandledCommands();
     
     foreach ($commands as $commandClass) {
-        $container->get(DispatcherInterface::class)->registerHandler(
+        $container->get(CommandDispatcher::class)->registerHandler(
             $commandClass,
             new CommandHandlerProxy(fn () => $container->get($handlerClass))
         );
@@ -218,11 +218,11 @@ These proxies defer handler instantiation until they're actually needed.
 The boot process registers command handlers with the dispatcher:
 
 ```php
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcher;
 use Backslash\CommandDispatcher\CommandHandlerProxy;
 
-/** @var DispatcherInterface $dispatcher */
-$dispatcher = $container->get(DispatcherInterface::class);
+/** @var CommandDispatcher $dispatcher */
+$dispatcher = $container->get(CommandDispatcher::class);
 
 foreach (COMMAND_HANDLERS as $handlerClass => $commandClasses) {
     foreach ($commandClasses as $commandClass) {

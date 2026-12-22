@@ -88,7 +88,7 @@ declare(strict_types=1);
 
 namespace Tests\UseCase;
 
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
@@ -111,7 +111,7 @@ abstract class UseCaseTestCase extends TestCase
 
         $this->setUpUseCases(
             $this->container->get(EventBusInterface::class),
-            $this->container->get(DispatcherInterface::class),
+            $this->container->get(CommandDispatcherInterface::class),
             $this->container->get(EventStoreInterface::class),
             $this->container->get(ProjectionStoreInterface::class),
         );
@@ -122,7 +122,7 @@ abstract class UseCaseTestCase extends TestCase
 
     private function createInitialTestData(): void
     {
-        $dispatcher = $this->container->get(DispatcherInterface::class);
+        $dispatcher = $this->container->get(CommandDispatcherInterface::class);
 
         // Dispatch commands to generate data used by the tests
         // Example: $dispatcher->dispatch(new RegisterUserCommand('user-1', 'John', 'Smith'));
@@ -134,7 +134,7 @@ This base test case provides:
 
 - **Container bootstrap**: Loads the application's dependency injection container; build a new one for each test, so
   that every test starts from an empty event store
-- **The application's services**: `setUpUseCases()` receives the `EventBus`, the `Dispatcher`, the `EventStore` and,
+- **The application's services**: `setUpUseCases()` receives the `EventBus`, the `CommandDispatcher`, the `EventStore` and,
   optionally, the `ProjectionStore`; without a projection store, an in-memory one is used
 - **Use case helpers**: `runUseCases()` and the assertions on published events and updated projections, covered in
   [Testing Use Cases](/docs/testing/testing-use-cases/)

@@ -12,5 +12,5 @@ interface MiddlewareInterface
     /**
      * Calls $next->dispatch($command) to continue the chain, or does not to stop it.
      */
-    public function dispatch(object $command, DispatcherInterface $next): void;
+    public function dispatch(object $command, CommandDispatcherInterface $next): void;
 }

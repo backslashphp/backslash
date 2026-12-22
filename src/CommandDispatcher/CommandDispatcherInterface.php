@@ -7,7 +7,7 @@ namespace Backslash\CommandDispatcher;
 /**
  * Routes a command to the handler registered for its class.
  */
-interface DispatcherInterface
+interface CommandDispatcherInterface
 {
     /**
      * Passes the command to its handler, through the middlewares.

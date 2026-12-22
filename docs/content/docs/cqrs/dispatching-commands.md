@@ -7,7 +7,7 @@ Commands represent intentions to change the system's state. Unlike events that d
 what should happen. They carry the information needed to make a business decision and are the entry points for all write
 operations.
 
-Commands are dispatched through a `Dispatcher` that routes them to their corresponding handlers. Command handlers
+Commands are dispatched through a `CommandDispatcher` that routes them to their corresponding handlers. Command handlers
 coordinate whatever operations are necessary to fulfill the command's intent.
 
 ## Defining commands
@@ -164,7 +164,7 @@ services, or any other operations.
 
 ## Registering handlers
 
-Register command handlers with the Dispatcher during application bootstrap:
+Register command handlers with the CommandDispatcher during application bootstrap:
 
 ```php
 $dispatcher->registerHandler(
@@ -180,7 +180,7 @@ Dispatching a command without a registered handler throws a `CommandHandlerNotFo
 Middleware wraps command dispatch to add cross-cutting concerns like logging, validation or security:
 
 ```php
-$dispatcher = new Dispatcher();
+$dispatcher = new CommandDispatcher();
 
 $dispatcher->addMiddleware(
     new MyCommandDispatcherMiddleware()

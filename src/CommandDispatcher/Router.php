@@ -9,7 +9,7 @@ namespace Backslash\CommandDispatcher;
  *
  * @internal
  */
-final class Router implements DispatcherInterface
+final class Router implements CommandDispatcherInterface
 {
     /** @var array<string, CommandHandlerInterface> */
     private array $map = [];

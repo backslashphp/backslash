@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\Testing\UseCase;
 
-use Backslash\CommandDispatcher\Dispatcher;
+use Backslash\CommandDispatcher\CommandDispatcher;
 use Backslash\Event\EventInterface;
 use Backslash\Event\Metadata;
 use Backslash\Event\NewEvent;
@@ -53,7 +53,7 @@ class UseCaseTest extends TestCase
             metadataProvider: $this->tenantProvider(),
         );
 
-        $dispatcher = new Dispatcher();
+        $dispatcher = new CommandDispatcher();
         $dispatcher->registerHandler(
             ConfigurableTestCommand::class,
             new CallableTestHandler(function (ConfigurableTestCommand $command): void {

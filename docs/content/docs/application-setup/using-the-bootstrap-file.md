@@ -17,7 +17,7 @@ declare(strict_types=1);
 
 namespace MyApp;
 
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcher;
 use Backslash\CommandDispatcher\CommandHandlerProxy;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventBus\EventHandlerProxy;
@@ -76,7 +76,7 @@ return (function (): ContainerInterface {
     // Boot process: register command handlers
     foreach (COMMAND_HANDLERS as $handlerClass => $commandClasses) {
         foreach ($commandClasses as $commandClass) {
-            $container->get(DispatcherInterface::class)->registerHandler(
+            $container->get(CommandDispatcher::class)->registerHandler(
                 $commandClass,
                 new CommandHandlerProxy(fn () => $container->get($handlerClass))
             );
@@ -124,14 +124,14 @@ Include the bootstrap in command-line scripts:
 declare(strict_types=1);
 
 use Psr\Container\ContainerInterface;
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 use Demo\Application\Command\Course\DefineCourseCommand;
 
 /** @var ContainerInterface $container */
 $container = require __DIR__ . '/../bootstrap.php';
 
-/** @var DispatcherInterface $dispatcher */
-$dispatcher = $container->get(DispatcherInterface::class);
+/** @var CommandDispatcherInterface $dispatcher */
+$dispatcher = $container->get(CommandDispatcherInterface::class);
 
 // Execute commands
 $dispatcher->dispatch(new DefineCourseCommand('101', 'Introduction to PHP', 30));
@@ -178,7 +178,7 @@ $app->get('/students/{id}', function ($request, $response) use ($container) {
 $app->post('/courses', function ($request, $response) use ($container) {
     $data = $request->getParsedBody();
     
-    $dispatcher = $container->get(DispatcherInterface::class);
+    $dispatcher = $container->get(CommandDispatcherInterface::class);
     $dispatcher->dispatch(
         new DefineCourseCommand($data['id'], $data['name'], $data['capacity'])
     );
@@ -201,7 +201,7 @@ Include the bootstrap in the base class of your use case tests:
 
 namespace Tests;
 
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 use Backslash\EventBus\EventBusInterface;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\ProjectionStore\ProjectionStoreInterface;
@@ -224,7 +224,7 @@ abstract class UseCaseTestCase extends PHPUnitTestCase
 
         $this->setUpUseCases(
             $this->container->get(EventBusInterface::class),
-            $this->container->get(DispatcherInterface::class),
+            $this->container->get(CommandDispatcherInterface::class),
             $this->container->get(EventStoreInterface::class),
             $this->container->get(ProjectionStoreInterface::class),
         );

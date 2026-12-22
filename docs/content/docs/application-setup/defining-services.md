@@ -20,7 +20,7 @@ component supports, independent of their concrete implementations.
 
 The core interfaces include:
 
-- `DispatcherInterface` for command dispatching
+- `CommandDispatcherInterface` for command dispatching
 - `EventBusInterface` for event publishing and subscription
 - `EventStoreInterface` for loading models, storing their changes and reading committed events
 - `ProjectionStoreInterface` for projection storage and querying
@@ -243,18 +243,21 @@ Add EventBus middleware for cross-cutting concerns like logging; see
 Event handler registration (subscribing event handlers to events) does not happen here; it occurs during the boot
 process explained in [Registering Handlers](/docs/application-setup/registering-handlers/).
 
-## Configuring the Dispatcher
+## Configuring the CommandDispatcher
 
-Define the Dispatcher:
+Define the CommandDispatcher under its class, and the interface as an alias. The boot process registers the command
+handlers on the `CommandDispatcher`, which offers `registerHandler()`; the rest of the application only dispatches
+commands and depends on `CommandDispatcherInterface`:
 
 ```php
-use Backslash\CommandDispatcher\Dispatcher;
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcher;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 
-DispatcherInterface::class => fn () => new Dispatcher(),
+CommandDispatcher::class => fn () => new CommandDispatcher(),
+CommandDispatcherInterface::class => fn (ContainerInterface $c) => $c->get(CommandDispatcher::class),
 ```
 
-Add Dispatcher middleware for cross-cutting concerns like logging or validation; see
+Add CommandDispatcher middleware for cross-cutting concerns like logging or validation; see
 [Extending with Middleware](/docs/customization/extending-with-middleware/).
 
 Command handler registration does not happen here; it occurs during the boot process explained

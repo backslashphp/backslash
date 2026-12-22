@@ -23,7 +23,7 @@ Unlike traditional Event Sourcing approaches based on predefined aggregates, Bac
 ### Write Side (Command → Event)
 
 ```
-Command → Dispatcher → Handler → EventStore.loadModel(selection)
+Command → CommandDispatcher → Handler → EventStore.loadModel(selection)
 → Adapter.readForDecision() → Model.applyEvent() (each event) → Business Logic → Model.record()
 → EventStore.storeChanges() → coverage check → Adapter.append() → EventBus.publish()
 ```
@@ -44,7 +44,7 @@ One directory per component, under the `Backslash\` namespace.
 #### Write Side (Command Processing)
 
 **`CommandDispatcher/`** - Routes commands to handlers
-- `Dispatcher.php` - Main dispatcher with middleware support; `Router.php` is its internal last link
+- `CommandDispatcher.php` - Main dispatcher with middleware support; `Router.php` is its internal last link
 - `CommandHandlerInterface.php` - Contract for command handlers
 - `CommandHandlerTrait.php` - Auto-routes to `handle{CommandShortName}` methods, throws `HandlerMethodNotFoundException`
 - `CommandHandlerProxy.php` - Lazy-loads handlers
@@ -679,7 +679,7 @@ Ability to build multiple specialized read models from the same event stream.
 ```
 1. User → API endpoint
 2. API creates RegisterStudentCommand
-3. Dispatcher.dispatch(command)
+3. CommandDispatcher.dispatch(command)
 4. Handler receives command
 5. Handler builds query: new Query(Identifier::is('studentId', $id))
 6. EventStore.loadModel(Student::class, query)
@@ -770,7 +770,7 @@ Implement `CommandHandlerInterface` with `CommandHandlerTrait`
 Implement `EventHandlerInterface` with `EventHandlerTrait`
 
 ### For bootstrapping
-Create `EventStore`, `Dispatcher`, `EventBus`, `ProjectionStore` in application bootstrap
+Create `EventStore`, `CommandDispatcher`, `EventBus`, `ProjectionStore` in application bootstrap
 
 ## Architecture Advantages
 

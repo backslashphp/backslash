@@ -12,7 +12,7 @@ class CommandHandlerTraitTest extends TestCase
     #[Test]
     public function it_handles_a_command_without_exception(): void
     {
-        $bus = new Dispatcher();
+        $bus = new CommandDispatcher();
         $bus->registerHandler(TestCommand::class, new SuccessfulCommandHandler());
         $bus->dispatch(new TestCommand());
         $this->assertTrue(true); // We are not expecting any exception to this point.
@@ -26,7 +26,7 @@ class CommandHandlerTraitTest extends TestCase
             'Command handler ' . FailingCommandHandler::class . ' cannot handle command ' . TestCommand::class
             . ': method "handleTestCommand" must be implemented.',
         );
-        $bus = new Dispatcher();
+        $bus = new CommandDispatcher();
         $bus->registerHandler(TestCommand::class, new FailingCommandHandler());
         $bus->dispatch(new TestCommand());
     }
@@ -36,7 +36,7 @@ class CommandHandlerTraitTest extends TestCase
     {
         $this->expectException(CommandHandlerNotFoundException::class);
         $this->expectExceptionMessage('No handler is registered for command ' . TestCommand::class . '.');
-        $bus = new Dispatcher();
+        $bus = new CommandDispatcher();
         $bus->dispatch(new TestCommand());
     }
 }

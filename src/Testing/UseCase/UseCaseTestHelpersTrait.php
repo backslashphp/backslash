@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\Testing\UseCase;
 
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 use Backslash\EventBus\EventBus;
 use Backslash\EventStore\EventStoreInterface;
 use Backslash\ProjectionStore\InMemoryProjectionStoreAdapter;
@@ -132,7 +132,7 @@ trait UseCaseTestHelpersTrait
      */
     protected function setUpUseCases(
         EventBus $eventBus,
-        DispatcherInterface $dispatcher,
+        CommandDispatcherInterface $dispatcher,
         EventStoreInterface $eventStore,
         ?ProjectionStore $projectionStore = null,
     ): void {

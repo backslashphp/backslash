@@ -7,14 +7,14 @@ namespace Backslash\CommandDispatcher;
 /**
  * Routes commands to their handlers, through a chain of middlewares. The last middleware added runs first.
  */
-final class Dispatcher implements DispatcherInterface
+final class CommandDispatcher implements CommandDispatcherInterface
 {
     private Router $router;
 
     /** @var list<MiddlewareInterface> */
     private array $middlewares;
 
-    private DispatcherInterface $chain;
+    private CommandDispatcherInterface $chain;
 
     public function __construct()
     {
@@ -71,9 +71,9 @@ final class Dispatcher implements DispatcherInterface
         $this->chain = array_reduce(
             $this->middlewares,
             fn (
-                DispatcherInterface $carry,
+                CommandDispatcherInterface $carry,
                 MiddlewareInterface $item,
-            ): DispatcherInterface => new DispatcherDelegator($item, $carry),
+            ): CommandDispatcherInterface => new MiddlewareDelegator($item, $carry),
             $this->router,
         );
     }

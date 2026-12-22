@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Backslash\Testing\UseCase;
 
-use Backslash\CommandDispatcher\DispatcherInterface;
+use Backslash\CommandDispatcher\CommandDispatcherInterface;
 use Backslash\EventStore\EventStoreInterface;
 
 /**
@@ -14,7 +14,7 @@ use Backslash\EventStore\EventStoreInterface;
  */
 final readonly class UseCaseEnvironment
 {
-    public DispatcherInterface $dispatcher;
+    public CommandDispatcherInterface $dispatcher;
 
     public EventStoreInterface $eventStore;
 
@@ -23,7 +23,7 @@ final readonly class UseCaseEnvironment
     public UseCaseProjectionStoreMiddleware $projectionStoreMiddleware;
 
     public function __construct(
-        DispatcherInterface $dispatcher,
+        CommandDispatcherInterface $dispatcher,
         EventStoreInterface $eventStore,
         UseCaseEventBusMiddleware $eventBusMiddleware,
         UseCaseProjectionStoreMiddleware $projectionStoreMiddleware,

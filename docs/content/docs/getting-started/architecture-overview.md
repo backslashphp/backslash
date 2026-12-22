@@ -25,7 +25,7 @@ framework-agnostic architecture allows for gradual adoption or integration into 
 | `ProjectionStore`         |  ✓   |             | Persists and retrieves projections (SQLite or in memory).                                |
 | Commands                  |      |      ✓      | Express an intention or request to perform an operation on the system.                   |
 | Command handlers          |      |      ✓      | Contain the logic to process commands and update the system accordingly.                 |
-| `Dispatcher`              |  ✓   |             | Routes commands to their respective handlers.                                            |
+| `CommandDispatcher`              |  ✓   |             | Routes commands to their respective handlers.                                            |
 | `Serializer`              |  ✓   |             | Handles the serialization and deserialization of events and projections.                 |
 | Middlewares               |  ✓   |      ✓      | Add custom logic around the operations of core components.                               |
 | `Testing` helpers         |  ✓   |             | Provide PHPUnit helpers to test models and use cases.                                    |
@@ -40,7 +40,7 @@ and read side operate independently, connected only through events.
 
 When you execute a command, here's what happens:
 
-1. **Command dispatch**: The `Dispatcher` receives a command and routes it to the registered command handler
+1. **Command dispatch**: The `CommandDispatcher` receives a command and routes it to the registered command handler
 2. **Query building**: The handler builds a query to select the events the decision depends on
 3. **Model loading**: The `EventStore` reads the matching events, creates the model and replays the events into it
 4. **Business decision**: The model executes business logic and records new events
